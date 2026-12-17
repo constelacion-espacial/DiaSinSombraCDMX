@@ -1,0 +1,3068 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Las sombras del mediodía en la CDMX</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☀️</text></svg>" />
+  <style>
+    :root {
+      --bg-deep: #040712;
+      --panel-bg: rgba(9, 14, 28, 0.78);
+      --panel-border: rgba(148, 163, 184, 0.22);
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --accent-gold: #fbbf24;
+      --accent-cancer: #fb923c;
+      --accent-cdmx: #34d399;
+      --accent-equator: #38bdf8;
+      --accent-capricorn: #f472b6;
+      --accent-zenith: #ff4d4d;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 25% 50%, #0d1630 0%, #050914 55%, #02040a 100%);
+      color: var(--text-primary);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
+    /* Projected 3D Labels */
+    #labels-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+      overflow: hidden;
+    }
+
+    .scene-label {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.015em;
+      white-space: nowrap;
+      background: rgba(7, 11, 24, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(6px);
+      transition: opacity 0.18s ease;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .scene-label .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .scene-label.zenith-label {
+      border-radius: 10px;
+      line-height: 1.3;
+      width: max-content;
+    }
+
+    .zenith-latitude {
+      display: block;
+      margin-top: 2px;
+      font-size: 0.95em;
+      max-width: min(20em, 32vw);
+      white-space: normal;
+      text-wrap: balance;
+    }
+
+    .scene-label.cardinal {
+      padding: 3px 8px;
+      font-size: 12px;
+      font-weight: 700;
+      background: rgba(15, 23, 42, 0.86);
+      border-color: rgba(251, 191, 36, 0.45);
+      color: #fef3c7;
+    }
+
+    /* Top Header & View Switcher */
+    .top-bar {
+      position: fixed;
+      top: 14px;
+      left: 16px;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-width: calc(100vw - 360px);
+      pointer-events: none;
+    }
+
+    .title-card {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(14px);
+      border-radius: 14px;
+      padding: 10px 15px;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
+      display: inline-flex;
+      flex-direction: column;
+      gap: 2px;
+      width: fit-content;
+    }
+
+    .title-card h1 {
+      font-size: 15.5px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .title-card p {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+
+    .view-switcher {
+      pointer-events: auto;
+      display: inline-flex;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(14px);
+      border-radius: 12px;
+      padding: 4px;
+      gap: 4px;
+      width: fit-content;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    }
+
+    .view-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 7px 13px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .view-btn:hover {
+      color: #f8fafc;
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .view-btn.active {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.28), rgba(52, 211, 153, 0.26));
+      color: #ffffff;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      box-shadow: 0 2px 10px rgba(56, 189, 248, 0.2);
+    }
+
+    /* Event messages share one position, above the timeline. */
+    #zenith-alert {
+      position: fixed;
+      bottom: var(--alert-bottom);
+      left: var(--alert-center);
+      transform: translate(-50%, 6px);
+      z-index: 15;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity .2s ease, transform .2s ease;
+      background: linear-gradient(135deg, #f59e0bf2, #ef4444eb);
+      color: #fffbeb;
+      padding: 9px 20px;
+      border-radius: 999px;
+      border: 1px solid #fef08ad9;
+      box-shadow: 0 0 24px #fbbf2480, 0 8px 24px #0007;
+      font-weight: 800;
+      font-size: 13.5px;
+      width: max-content;
+      max-width: min(94vw, var(--scene-width));
+      text-align: center;
+    }
+
+    #zenith-alert.visible {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    #zenith-alert.timed {
+      --event-color: #ffda7a;
+      background: linear-gradient(110deg, #30240ff7, #0f172af7);
+      border-color: #fbbf2480;
+      color: var(--event-color);
+      border-radius: 13px;
+      box-shadow: 0 5px 24px #0008;
+      overflow: hidden;
+    }
+    #zenith-alert.seasonal {
+      --event-color: #a5e2ff;
+      background: #0c1b30f5;
+      border-color: #38bdf875;
+    }
+    .event-heading {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+    }
+    #event-detail {
+      display: block;
+      margin-top: 3px;
+      color: #f1f5f9;
+      font-weight: 500;
+      font-size: .95em;
+      text-wrap: balance;
+    }
+    #event-countdown {
+      font-size: .9em;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      min-width: 9ch;
+      white-space: nowrap;
+      color: #e2e8f0;
+    }
+    #event-progress {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 3px;
+      background: var(--event-color);
+      transform-origin: left;
+    }
+    #zenith-alert:not(.timed) :is(#event-countdown, #event-progress),
+    #event-detail:empty { display: none; }
+    @media (prefers-reduced-motion: reduce) {
+      #zenith-alert { transition: none; }
+    }
+
+    /* Right Info Panel */
+    .info-panel {
+      position: fixed;
+      top: 14px;
+      right: 16px;
+      width: 312px;
+      max-height: calc(100vh - 154px);
+      overflow-y: auto;
+      z-index: 10;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(16px);
+      border-radius: 16px;
+      padding: 14px 16px;
+      box-shadow: 0 12px 38px rgba(0, 0, 0, 0.52);
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .info-panel::-webkit-scrollbar {
+      width: 5px;
+    }
+    .info-panel::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.3);
+      border-radius: 99px;
+    }
+
+    .panel-header {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+      padding-bottom: 8px;
+    }
+
+    .date-display {
+      font-size: 16px;
+      font-weight: 800;
+      color: #ffffff;
+      letter-spacing: -0.02em;
+    }
+
+    #mobile-noon { display: none; }
+
+    .season-pill {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .metric-box {
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .metric-box.wide {
+      grid-column: span 2;
+    }
+
+    .metric-label {
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    .metric-value {
+      font-size: 15px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: #f8fafc;
+    }
+
+    .metric-sub {
+      font-size: 11px;
+      color: #cbd5e1;
+    }
+
+    /* Tropical Latitude Band Gauge */
+    .lat-gauge {
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: 10px;
+      padding: 9px 11px;
+    }
+
+    .lat-gauge-title {
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-secondary);
+      font-weight: 600;
+      margin-bottom: 7px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .lat-track {
+      position: relative;
+      height: 106px;
+      display: flex;
+      align-items: stretch;
+      gap: 8px;
+    }
+
+    .lat-svg {
+      width: 100%;
+      height: 106px;
+      overflow: visible;
+    }
+
+    /* Mini Heliocentric Orbit SVG */
+    .orbit-card {
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .orbit-svg-wrap {
+      width: 82px;
+      height: 82px;
+      flex-shrink: 0;
+    }
+
+    .orbit-text {
+      font-size: 11px;
+      line-height: 1.4;
+      color: #cbd5e1;
+    }
+
+    .camera-hint {
+      font-size: 10.5px;
+      color: var(--text-secondary);
+      text-align: center;
+      opacity: 0.85;
+    }
+
+    /* Bottom Control Dock */
+    .bottom-dock {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      width: min(940px, calc(100vw - 32px));
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(16px);
+      border-radius: 16px;
+      padding: 11px 16px 12px;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .play-btn {
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      background: linear-gradient(135deg, rgba(251, 191, 36, 0.22), rgba(245, 158, 11, 0.12));
+      color: #fef3c7;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 7px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+      transition: all 0.18s ease;
+    }
+
+    .play-btn:hover {
+      background: linear-gradient(135deg, rgba(251, 191, 36, 0.35), rgba(245, 158, 11, 0.22));
+      transform: translateY(-1px);
+    }
+
+    .play-btn.discover {
+      background: #ffdc86;
+      color: #211809;
+      box-shadow: 0 0 18px #fbbf2426;
+    }
+
+    .play-btn.playing {
+      border-color: rgba(52, 211, 153, 0.55);
+      background: linear-gradient(135deg, rgba(52, 211, 153, 0.26), rgba(16, 185, 129, 0.16));
+      color: #d1fae5;
+    }
+
+    .slider-wrap {
+      position: relative;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .slider-track {
+      --thumb-size: 18px;
+      position: relative;
+      display: flex;
+    }
+
+    .zenith-mark {
+      position: absolute;
+      bottom: calc(100% + 3px);
+      transform: translateX(-50%);
+      border-inline: 5px solid transparent;
+      border-top: 6px solid var(--accent-gold);
+      filter: drop-shadow(0 1px 2px #000);
+      pointer-events: none;
+    }
+
+    input[type="range"]#day-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 7px;
+      border-radius: 999px;
+      background-color: #334155;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]#day-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      box-sizing: border-box;
+      width: var(--thumb-size);
+      height: var(--thumb-size);
+      border-radius: 50%;
+      background: #ffffff;
+      border: 3px solid #fbbf24;
+      box-shadow: 0 0 12px rgba(251, 191, 36, 0.85);
+      cursor: grab;
+    }
+
+    input[type="range"]#day-slider::-moz-range-thumb {
+      box-sizing: border-box;
+      width: var(--thumb-size);
+      height: var(--thumb-size);
+      border-radius: 50%;
+      background: #ffffff;
+      border: 3px solid #fbbf24;
+      box-shadow: 0 0 12px rgba(251, 191, 36, 0.85);
+      cursor: grab;
+    }
+
+    .slider-ticks {
+      display: flex;
+      align-items: start;
+      justify-content: space-between;
+      position: relative;
+      color: var(--text-secondary);
+    }
+
+    .slider-ticks button {
+      background: none;
+      border: none;
+      color: inherit;
+      font: 500 11px system-ui;
+      cursor: pointer;
+    }
+    .slider-ticks button:hover { color: white; }
+    .today-marker {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      color: #6ee7b7;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: .08em;
+      pointer-events: none;
+    }
+    .today-marker::before {
+      content: '';
+      position: absolute;
+      left: 50%;
+      bottom: calc(100% + 2px);
+      width: 2px;
+      height: 11px;
+      background: #6ee7b7;
+      box-shadow: 0 0 6px #06182a;
+      z-index: 2;
+    }
+    .slider-wrap { min-width: 0; }
+    #day-slider:active { cursor: grabbing; }
+    #day-slider:focus-visible { outline: 2px solid #7dd3fc; outline-offset: 5px; }
+    .slider-row .play-btn, .date-action {
+      width: 115px;
+      flex: none;
+      justify-content: center;
+      text-align: center;
+      font-size: 12px;
+    }
+    .slider-row .play-btn { height: 36px; padding: 3px 8px; }
+    #today-label { color: #a7f3d0; font-weight: 600; }
+    #back-today {
+      border-radius: 9px;
+      border: 1px solid #34d39970;
+      background: #34d39916;
+      color: #a7f3d0;
+      padding: 8px 10px;
+      font: 600 12px system-ui;
+      cursor: pointer;
+    }
+    #back-today:hover { background: #34d39930; }
+
+    .presets-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: space-between;
+    }
+
+    .preset-btn {
+      flex: 1 1 0;
+      min-width: 0;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      background: rgba(15, 23, 42, 0.72);
+      color: #cbd5e1;
+      border-radius: 9px;
+      padding: 6px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 1px;
+      line-height: 1.25;
+    }
+
+    .preset-btn span.sub {
+      font-size: 9.8px;
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    .preset-btn:hover {
+      border-color: rgba(255, 255, 255, 0.42);
+      background: rgba(30, 41, 59, 0.9);
+      color: #ffffff;
+    }
+
+    .preset-btn.active {
+      border-color: rgba(56, 189, 248, 0.75);
+      background: rgba(56, 189, 248, 0.2);
+      color: #ffffff;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.25);
+    }
+
+    .preset-btn.zenith-preset.active {
+      border-color: rgba(251, 191, 36, 0.85);
+      background: linear-gradient(135deg, rgba(251, 191, 36, 0.28), rgba(239, 68, 68, 0.2));
+      color: #fef3c7;
+      box-shadow: 0 0 16px rgba(251, 191, 36, 0.35);
+    }
+
+    .preset-btn.zenith-preset span.sub {
+      color: #fcd34d;
+    }
+
+    @media (max-width: 1020px) {
+      .info-panel {
+        width: 268px;
+        padding: 11px 12px;
+      }
+      .preset-btn {
+        font-size: 10.5px;
+      }
+    }
+
+    .title-card .noon, #sun-hint, .story-time {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: #fcd56f;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    #noon-date {
+      padding-left: 10px;
+      margin-left: 4px;
+      border-left: 1px solid #ffffff45;
+      color: #e2e8f0;
+      white-space: nowrap;
+    }
+    #sun-hint {
+      width: fit-content;
+      background: #0b1020dc;
+      border: 1px solid #fbbf2440;
+      border-radius: 20px;
+      padding: 4px 12px;
+    }
+    #sun-hint[hidden] { display: none; }
+    #sun-hint span { font-size: 16px; line-height: 1.2; }
+
+    .top-bar, .info-panel, .bottom-dock, #labels-layer {
+      transition: opacity .45s ease;
+    }
+    body.introducing :is(.top-bar, .info-panel, .bottom-dock, #zenith-alert) {
+      visibility: hidden;
+      opacity: 0;
+    }
+    #intro {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      background: linear-gradient(90deg, #060a16 0%, #060a16f5 37%, transparent 49%);
+    }
+    .story-controls {
+      position: absolute;
+      top: 4vh;
+      right: 4vw;
+      display: flex;
+      gap: 10px;
+    }
+    .story-controls button {
+      font: 600 13px system-ui, sans-serif;
+      color: #e2e8f0;
+      background: #0b1222db;
+      border: 1px solid #ffffff38;
+      border-radius: 24px;
+      padding: 9px 16px;
+      cursor: pointer;
+    }
+    #intro-skip { background: #ffdc86; color: #211809; }
+    .story-controls button:hover { border-color: #ffdc86; filter: brightness(1.1); }
+    .story {
+      position: absolute;
+      top: 50%;
+      left: 6vw;
+      width: min(35vw, 500px);
+      transform: translateY(-50%);
+      text-wrap: pretty;
+    }
+    .story-track { display: flex; gap: 6px; max-width: 240px; }
+    .story-track i {
+      flex: 1;
+      height: 3px;
+      border-radius: 2px;
+      background: linear-gradient(to right, #fcd56f var(--progress), #ffffff26 var(--progress));
+    }
+    #story-step {
+      margin: 22px 0 12px;
+      color: #fcd56f;
+      font-size: 12px;
+      letter-spacing: .16em;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    #story-title {
+      font-size: clamp(32px, 4.5vw, 68px);
+      line-height: 1.07;
+      letter-spacing: -.04em;
+      text-wrap: balance;
+    }
+    #story-text {
+      color: #d0d9e8;
+      font-size: clamp(16px, 1.55vw, 22px);
+      line-height: 1.5;
+      margin: 18px 0 24px;
+    }
+    .story-time { font-size: clamp(12px, 1.2vw, 16px); gap: 8px; flex-wrap: wrap; }
+    .story-calendar { display: flex; align-items: center; gap: 7px; color: #e2e8f0; }
+    #story-date { font-variant-numeric: tabular-nums; }
+    #clock-hand { transform-origin: center; }
+    .scene-label.city-pin { color: #abffdf; border-color: #34d399; font-size: 13px; }
+    @media (max-width: 1050px) {
+      .view-btn { padding: 7px 9px; font-size: 12px; }
+      .scene-label { font-size: 10px; padding: 4px 7px; }
+      #zenith-alert { font-size: 12px; }
+    }
+    /* One compact card on phones, using the same animated orbit as desktop. */
+    @media (max-width: 768px), (max-height: 540px) and (orientation: landscape) {
+      .title-card .noon, .metrics-grid, .lat-gauge, .orbit-text, .camera-hint {
+        display: none;
+      }
+      .info-panel {
+        --orbit-size: clamp(64px, 9vh, 80px);
+        top: auto;
+        bottom: var(--panel-bottom);
+        right: 6px;
+        width: calc(100% - 12px);
+        max-height: none;
+        overflow: visible;
+        padding: 6px 10px;
+        flex-direction: row;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+      }
+      .orbit-card {
+        order: -1;
+        padding: 0;
+        background: none;
+        border: 0;
+      }
+      .orbit-svg-wrap, .orbit-svg-wrap svg {
+        display: block;
+        width: var(--orbit-size);
+        height: var(--orbit-size);
+      }
+      .panel-header {
+        flex: 0 1 196px;
+        gap: 4px;
+        border: 0;
+        padding: 0;
+        line-height: 1.25;
+      }
+      .date-display { font-size: 14px; }
+      .season-pill { padding: 2px 7px; font-size: 10.5px; }
+      #mobile-noon {
+        display: block;
+        font-size: 11.5px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        color: #fcd56f;
+      }
+    }
+    @media (max-width: 768px) {
+      .top-bar { top: 8px; left: 8px; max-width: calc(100vw - 16px); gap: 6px; }
+      .title-card { padding: 7px 10px; }
+      .title-card h1 { font-size: clamp(11px, 3.2vw, 14px); }
+      #sun-hint { font-size: 10px; }
+      .view-btn { padding: 6px 5px; font-size: clamp(9px, 2.65vw, 12px); }
+      .bottom-dock { bottom: 6px; width: calc(100% - 12px); padding: 8px; gap: 5px; }
+      .presets-row { gap: 3px; }
+      .preset-btn { min-width: 29%; font-size: 10px; padding: 4px; }
+      .presets-row:has(:nth-child(7)) .preset-btn { min-width: 23%; }
+      .preset-btn span.sub { font-size: 8px; }
+      .slider-row { gap: 7px; }
+      .slider-row .play-btn, .date-action { width: 74px; font-size: 10px; }
+      #back-today { font-size: 10px; padding: 6px; }
+      .slider-ticks button, .today-marker { font-size: 9px; }
+      .slider-ticks button { max-width: 35%; line-height: 1.12; }
+      #zenith-alert { padding: 5px 10px; font-size: 10px; }
+      .scene-label { font-size: 9px; }
+      .scene-label .dot { width: 4px; height: 4px; }
+    }
+    @media (max-aspect-ratio: 1/1) {
+      #intro { background: linear-gradient(0deg, #060a16 12%, #060a16ed 35%, transparent 51%); }
+      .story { top: 60%; width: 88vw; transform: none; }
+      #story-step { margin: 14px 0 8px; }
+      #story-title { font-size: clamp(26px, 4.3vh, 44px); }
+      #story-text { margin: 10px 0 14px; font-size: clamp(14px, 2.1vh, 20px); }
+      .story-controls { top: 2vh; }
+    }
+    @media (max-height: 540px) {
+      .title-card { display: none; }
+    }
+    @media (max-height: 540px) and (orientation: portrait) {
+      .story { top: 56%; }
+      #story-step { margin: 8px 0; }
+      #story-title { font-size: 22px; }
+      #story-text { font-size: 13px; line-height: 1.35; margin: 8px 0; }
+    }
+    @media (max-height: 540px) and (orientation: landscape) {
+      body { --compact-card-width: clamp(242px, 32vw, 290px); }
+      .top-bar { top: 5px; left: 6px; gap: 4px; max-width: calc(100vw - var(--compact-card-width) - 18px); }
+      #sun-hint { font-size: 10px; }
+      .view-switcher { max-width: 100%; }
+      .view-btn { font-size: 10px; padding: 4px; }
+      .info-panel {
+        --orbit-size: clamp(56px, 7.5vw, 72px);
+        top: 6px;
+        bottom: auto;
+        width: var(--compact-card-width);
+        padding: 6px;
+        gap: 8px;
+      }
+      .panel-header { gap: 3px; }
+      .date-display { font-size: 12px; }
+      .season-pill { font-size: 9.5px; padding: 2px 5px; }
+      #mobile-noon { font-size: 10.5px; }
+      .bottom-dock { width: calc(100vw - 12px); bottom: 4px; padding: 6px; gap: 3px; }
+      .presets-row:has(:nth-child(7)) .preset-btn { min-width: 0; }
+      .preset-btn { min-width: 0; font-size: 9px; padding: 3px; }
+      .preset-btn span.sub { font-size: 8px; }
+      /* Keep the obelisk and its shadow clear in the short landscape viewport. */
+      #zenith-alert {
+        left: auto;
+        right: 6px;
+        width: var(--compact-card-width);
+        max-width: none;
+        transform: translateY(6px);
+        font-size: 10px;
+        padding: 6px 8px;
+        border-radius: 12px;
+      }
+      #zenith-alert.visible { transform: none; }
+      .event-heading { gap: 5px; }
+      .scene-label { font-size: 9px; padding: 2px 4px; }
+      .scene-label.latitude { display: none; }
+      .story { width: 40vw; }
+      #story-title { font-size: 26px; }
+      #story-text { margin: 8px 0; font-size: 14px; }
+      #story-step { margin: 12px 0; }
+      .story-controls { top: 8px; }
+    }
+
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div id="labels-layer" aria-hidden="true"></div>
+
+  <!-- Top Left Title & View Switcher -->
+  <div class="top-bar">
+    <div class="title-card">
+      <h1><span aria-hidden="true">☀️</span> Las sombras del mediodía en la CDMX</h1>
+      <p class="noon" title="Hora local aproximada del mediodía solar en la Ciudad de México"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg> Mediodía solar fijo ≈ <span id="noon-time"></span><span id="noon-date"></span></p>
+    </div>
+    <div class="view-switcher" role="group" aria-label="Selector de cámara">
+      <button id="btn-view-orbital" class="view-btn active" type="button">🌍 Vista Orbital</button>
+      <button id="btn-view-surface" class="view-btn" type="button">🏛️ Vista Superficie CDMX</button>
+      <button id="btn-intro" class="view-btn" type="button">↻ Ver intro</button>
+    </div>
+    <div id="sun-hint"><span aria-hidden="true">➜</span> Hacia el Sol</div>
+  </div>
+
+  <div id="zenith-alert" role="status" aria-live="polite" aria-atomic="true" aria-hidden="true">
+    <div class="event-heading">
+      <span id="zenith-alert-text"></span>
+      <span id="event-countdown" aria-hidden="true"></span>
+    </div>
+    <span id="event-detail"></span>
+    <span id="event-progress" aria-hidden="true"></span>
+  </div>
+
+  <!-- Right Dynamic Information Panel -->
+  <aside class="info-panel" aria-label="Panel informativo dinámico">
+    <div class="panel-header">
+      <div id="info-date" class="date-display"></div>
+      <div id="info-season" class="season-pill"></div>
+      <div id="mobile-noon"></div>
+    </div>
+
+    <!-- Heliocentric Orbit Mini Diagram -->
+    <div class="orbit-card">
+      <div class="orbit-svg-wrap" role="img" aria-label="Posición de la Tierra en su órbita anual">
+        <svg viewBox="0 0 100 100" width="82" height="82" aria-hidden="true">
+          <defs>
+            <radialGradient id="miniSunGrad" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#fffbeb" />
+              <stop offset="55%" stop-color="#fbbf24" />
+              <stop offset="100%" stop-color="#f97316" stop-opacity="0" />
+            </radialGradient>
+          </defs>
+          <circle cx="50" cy="50" r="38" fill="none" stroke="rgba(148,163,184,0.28)" stroke-width="1.2" stroke-dasharray="3 2" />
+          <circle cx="50" cy="50" r="11" fill="url(#miniSunGrad)" />
+          <circle cx="50" cy="50" r="5" fill="#fde047" />
+          <!-- Key season markers -->
+          <circle cx="88" cy="50" r="2" fill="#38bdf8" />
+          <circle cx="50" cy="12" r="2" fill="#fb923c" />
+          <circle cx="12" cy="50" r="2" fill="#38bdf8" />
+          <circle cx="50" cy="88" r="2" fill="#f472b6" />
+          <!-- Earth group positioned dynamically -->
+          <g id="mini-earth-group" transform="translate(88, 50)">
+            <circle cx="0" cy="0" r="5" fill="#2563eb" stroke="#93c5fd" stroke-width="1" />
+            <!-- Fixed 23.5° axial tilt indicator in heliocentric view -->
+            <line x1="-2.8" y1="6.8" x2="2.8" y2="-6.8" stroke="#fde047" stroke-width="1.4" stroke-linecap="round" />
+          </g>
+        </svg>
+      </div>
+      <div class="orbit-text">
+        <strong style="color:#f8fafc;">Órbita anual</strong><br />
+        La Tierra conserva su eje inclinado <strong style="color:#fbbf24;">23.5°</strong> fijo en el espacio mientras orbita alrededor del Sol.
+      </div>
+    </div>
+
+    <div class="metrics-grid">
+      <div class="metric-box">
+        <div class="metric-label">Cenit Solar</div>
+        <div id="info-zenith-lat" class="metric-value">0.0°</div>
+        <div id="info-zenith-place" class="metric-sub">Sobre el Ecuador</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">Desviación en CDMX</div>
+        <div id="info-shadow-angle" class="metric-value">19.4°</div>
+        <div id="info-solar-alt" class="metric-sub">Altura solar: 70.6°</div>
+      </div>
+      <div class="metric-box wide">
+        <div class="metric-label">Sombra del Obelisco (Mediodía solar)</div>
+        <div id="info-shadow-dir" class="metric-value">Apunta hacia el Norte</div>
+      </div>
+    </div>
+
+    <!-- Vertical Tropical Latitude Gauge -->
+    <div class="lat-gauge">
+      <div class="lat-gauge-title">
+        <span>Latitud del Rayo Cenital</span>
+        <span style="color:#fbbf24">90°</span>
+      </div>
+      <div class="lat-track">
+        <svg class="lat-svg" viewBox="0 0 260 106" aria-hidden="true">
+          <defs>
+            <linearGradient id="latBarGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="rgba(251,146,60,0.75)" />
+              <stop offset="50%" stop-color="rgba(56,189,248,0.55)" />
+              <stop offset="100%" stop-color="rgba(244,114,182,0.75)" />
+            </linearGradient>
+          </defs>
+          <!-- Proportional bar: y=8 (+23.5 N), y=16 (+19.4 N), y=53 (0), y=98 (-23.5 S) -->
+          <rect x="4" y="6" width="10" height="94" rx="5" fill="url(#latBarGrad)" stroke="rgba(255,255,255,0.2)" stroke-width="1" />
+          <!-- Leader lines connecting exact proportional ticks to non-overlapping labels -->
+          <polyline points="14,8 26,8 30,10" fill="none" stroke="#fb923c" stroke-width="1.1" opacity="0.8" />
+          <polyline points="14,16 22,16 30,30" fill="none" stroke="#34d399" stroke-width="1.2" opacity="0.9" />
+          <line x1="14" y1="53" x2="30" y2="53" stroke="#38bdf8" stroke-width="1.1" opacity="0.8" />
+          <line x1="14" y1="98" x2="30" y2="98" stroke="#f472b6" stroke-width="1.1" opacity="0.8" />
+
+          <text x="34" y="13" fill="#fb923c" font-size="11" font-weight="600">Trópico de Cáncer</text>
+          <text x="256" y="13" fill="#fb923c" font-size="11" font-weight="700" text-anchor="end">23.5° N</text>
+
+          <text x="34" y="33" fill="#34d399" font-size="11" font-weight="700">CDMX (Paso cenital)</text>
+          <text x="256" y="33" fill="#34d399" font-size="11" font-weight="700" text-anchor="end">19.4° N</text>
+
+          <text x="34" y="57" fill="#38bdf8" font-size="11" font-weight="600">Ecuador</text>
+          <text x="256" y="57" fill="#38bdf8" font-size="11" font-weight="700" text-anchor="end">0.0°</text>
+
+          <text x="34" y="101" fill="#f472b6" font-size="11" font-weight="600">Trópico de Capricornio</text>
+          <text x="256" y="101" fill="#f472b6" font-size="11" font-weight="700" text-anchor="end">23.5° S</text>
+
+          <circle id="lat-marker-dot" cx="9" cy="53" r="6.5" fill="#fbbf24" stroke="#ffffff" stroke-width="2" />
+        </svg>
+      </div>
+    </div>
+
+    <div class="camera-hint">🖱️ Arrastra para rotar · Rueda para zoom</div>
+  </aside>
+
+  <!-- Bottom Interactive Dock -->
+  <footer class="bottom-dock" aria-label="Controles temporales y accesos rápidos">
+    <div class="slider-row">
+      <button id="btn-play" class="play-btn discover" type="button">☀ Descúbrelo tú mismo</button>
+      <div class="slider-wrap">
+        <div class="slider-track">
+          <input id="day-slider" type="range" step="1" aria-label="Fecha respecto a hoy en la Ciudad de México" />
+        </div>
+        <div class="slider-ticks">
+          <button type="button" id="range-start"></button>
+          <span class="today-marker">HOY</span>
+          <button type="button" id="range-end"></button>
+        </div>
+      </div>
+      <div class="date-action">
+        <span id="today-label"></span>
+        <button id="back-today" type="button" hidden>Volver a hoy</button>
+      </div>
+    </div>
+    <div class="presets-row" role="group" aria-label="Eventos en orden cronológico"></div>
+  </footer>
+
+  <section id="intro" aria-label="Introducción al mediodía solar" hidden>
+    <div class="story-controls">
+      <button id="intro-pause" type="button">Ⅱ Pausar</button>
+      <button id="intro-skip" type="button">Saltar intro →</button>
+    </div>
+    <div class="story">
+      <div class="story-track" aria-hidden="true"></div>
+      <div aria-live="polite" aria-atomic="true">
+        <p id="story-step"></p>
+        <h2 id="story-title"></h2>
+        <p id="story-text"></p>
+      </div>
+      <div class="story-time">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"/><path id="clock-hand" d="M12 5v7l4 2"/>
+        </svg>
+        <span id="story-hour"></span>
+        <span class="story-calendar">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M7 14h3M14 14h3M7 17h3"/>
+          </svg>
+          <span id="story-date"></span>
+        </span>
+      </div>
+    </div>
+  </section>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================================
+    // 1. CDMX CALENDAR & SOLAR POSITION AT LOCAL TRANSIT
+    // =========================================================================
+    const DEG2RAD = Math.PI / 180;
+    const RAD2DEG = 180 / Math.PI;
+
+    const CDMX_LAT_DEG = 19.4;
+    const CDMX_LAT_RAD = CDMX_LAT_DEG * DEG2RAD;
+    const CDMX_LON_DEG = -99.13; // Ciudad de México (99.13° W)
+
+    const EARTH_RADIUS = 3.0;
+    const LIGHT_DISTANCE = 10.6; // Shadow camera placement, not the distance to the Sun
+    const OBELISK_HEIGHT = 0.42;
+
+    // Civil days are integer calendar keys, not instants at local midnight.
+    // UTC arithmetic preserves leap days without depending on the viewer's zone.
+    const DAY_MS = 86400000;
+    const ZONE = 'America/Mexico_City';
+    const localCalendar = new Intl.DateTimeFormat('en-CA', {
+      timeZone: ZONE, year: 'numeric', month: '2-digit', day: '2-digit'
+    });
+    const localClock = new Intl.DateTimeFormat('es-MX', {
+      timeZone: ZONE, hourCycle: 'h23', hour: '2-digit', minute: '2-digit'
+    });
+    const shortDate = new Intl.DateTimeFormat('es-MX', {
+      timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric'
+    });
+    const longDate = new Intl.DateTimeFormat('es-MX', {
+      timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric'
+    });
+
+    function localDay(instant = Date.now()) {
+      const parts = Object.fromEntries(localCalendar.formatToParts(instant).map(p => [p.type, p.value]));
+      return Date.UTC(+parts.year, +parts.month - 1, +parts.day) / DAY_MS;
+    }
+
+    function shiftMonths(day, months) {
+      const date = new Date(day * DAY_MS);
+      const y = date.getUTCFullYear(), m = date.getUTCMonth() + months;
+      const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+      return Date.UTC(y, m, Math.min(date.getUTCDate(), last)) / DAY_MS;
+    }
+
+    const yearOf = day => new Date(day * DAY_MS).getUTCFullYear();
+    const dateText = day => shortDate.format(Math.round(day) * DAY_MS).replaceAll('.', '');
+    const timeText = instant => localClock.format(Math.round(instant / 60000) * 60000);
+
+    // US Naval Observatory: https://aa.usno.navy.mil/faq/sun_approx
+    // Iterate the equation of time at transit, not at midnight or 12:00 civil.
+    function solarNoon(day) {
+      const meanNoon = day + 0.5 - CDMX_LON_DEG / 360;
+      let transit = meanNoon;
+      let lamRad, tiltRad;
+      for (let i = 0; i < 3; i++) {
+        const d = transit - 10957.5; // days since J2000.0
+        const anomaly = (357.529 + 0.98560028 * d) * DEG2RAD;
+        const mean = (280.459 + 0.98564736 * d) * DEG2RAD;
+        lamRad = mean + DEG2RAD * (1.915 * Math.sin(anomaly) + 0.020 * Math.sin(2 * anomaly));
+        tiltRad = (23.439 - 0.00000036 * d) * DEG2RAD;
+        const ra = Math.atan2(Math.cos(tiltRad) * Math.sin(lamRad), Math.cos(lamRad));
+        const equation = Math.atan2(Math.sin(mean - ra), Math.cos(mean - ra));
+        transit = meanNoon - equation / (2 * Math.PI);
+      }
+      const declRad = Math.asin(Math.sin(tiltRad) * Math.sin(lamRad));
+      const lamDeg = ((lamRad * RAD2DEG % 360) + 360) % 360;
+      return { noonMs: transit * DAY_MS, lamDeg, lamRad: lamDeg * DEG2RAD, tiltRad,
+        declRad, declDeg: declRad * RAD2DEG };
+    }
+
+    // Meeus, Astronomical Algorithms, ch. 27, tables 27.B and 27.C.
+    // A season can start close to local midnight; compute the instant first.
+    const seasonCoefficients = [
+      [2451623.80984, 365242.37404,  0.05169, -0.00411, -0.00057],
+      [2451716.56767, 365241.62603,  0.00325,  0.00888, -0.00030],
+      [2451810.21715, 365242.01767, -0.11575,  0.00337,  0.00078],
+      [2451900.05952, 365242.74049, -0.06223, -0.00823,  0.00032]
+    ];
+    const periodicTerms = [
+      [485,324.96,1934.136], [203,337.23,32964.467], [199,342.08,20.186],
+      [182,27.85,445267.112], [156,73.14,45036.886], [136,171.52,22518.443],
+      [77,222.54,65928.934], [74,296.72,3034.906], [70,243.58,9037.513],
+      [58,119.81,33718.147], [52,297.17,150.678], [50,21.02,2281.226],
+      [45,247.54,29929.562], [44,325.15,31555.956], [29,60.93,4443.417],
+      [18,155.12,67555.328], [17,288.79,4562.452], [16,198.04,62894.029],
+      [14,199.76,31436.921], [12,95.39,14577.848], [12,287.11,31931.756],
+      [12,320.81,34777.259], [9,227.73,1222.114], [8,15.45,16859.074]
+    ];
+    const seasonNames = ['Equinoccio de primavera', 'Solsticio de verano', 'Equinoccio de otoño', 'Solsticio de invierno'];
+    const seasonColors = ['#34d399', '#fb923c', '#a78bfa', '#60a5fa'];
+
+    function seasonEvent(year, index) {
+      const y = (year - 2000) / 1000;
+      const [a,b,c,d,e] = seasonCoefficients[index];
+      const jde = a + y * (b + y * (c + y * (d + e * y)));
+      const t = (jde - 2451545) / 36525;
+      const cos = deg => Math.cos(deg * DEG2RAD);
+      const w = 35999.373 * t - 2.47;
+      const sum = periodicTerms.reduce((s, [amp, phase, freq]) => s + amp * cos(phase + freq * t), 0);
+      const correction = 0.00001 * sum / (1 + 0.0334 * cos(w) + 0.0007 * cos(2 * w));
+      // TT − UTC ≈ 69.184 seconds for contemporary dates.
+      const instant = (jde + correction - 2440587.5) * DAY_MS - 69184;
+      return { day: localDay(instant), instant, index, key: `season-${index}`, name: seasonNames[index] };
+    }
+
+    function yearEvents(year) {
+      const seasons = seasonNames.map((_, i) => seasonEvent(year, i));
+      // Pick the nearest noon on each leg, including neighbors outside the UI window.
+      const passes = [0, 1].map(i => {
+        let day = seasons[i].day, best = Infinity;
+        for (let d = day; d < seasons[i + 1].day; d++) {
+          const angle = Math.abs(CDMX_LAT_DEG - solarNoon(d).declDeg);
+          if (angle < best) { best = angle; day = d; }
+        }
+        return { day, zenith: true, key: `zenith-${i}`, returning: i === 1, name: 'Paso cenital' };
+      });
+      return [...seasons, ...passes];
+    }
+
+    function calendarAround(today) {
+      const start = shiftMonths(today, -6), end = shiftMonths(today, 6);
+      const events = new Map();
+      // Include neighboring seasons so the gradient interpolates through both edges.
+      const seasons = [seasonEvent(yearOf(start) - 1, 3)];
+      for (let year = yearOf(start); year <= yearOf(end); year++) {
+        for (const event of yearEvents(year)) {
+          if (!event.zenith) seasons.push(event);
+          if (event.day >= start && event.day <= end) events.set(event.day, event);
+        }
+      }
+      seasons.push(seasonEvent(yearOf(end) + 1, 0));
+      return { today, start, end, events, seasons };
+    }
+
+    let calendar = calendarAround(localDay());
+
+    function getSolarState(dayFloat) {
+      const day = Math.round(dayFloat);
+      const solar = solarNoon(dayFloat);
+      const zenithDiffDeg = CDMX_LAT_DEG - solar.declDeg;
+      const absZenithAngleDeg = Math.abs(zenithDiffDeg);
+      const event = calendar.events.get(day);
+      const isZenithDay = !!event?.zenith;
+      return {
+        ...solar, dayFloat, day, dayInt: day - Date.UTC(yearOf(day), 0, 1) / DAY_MS + 1,
+        event, isZenithDay, zenithDiffDeg, absZenithAngleDeg,
+        solarAltitudeDeg: 90 - absZenithAngleDeg,
+        shadowLengthFactor: Math.tan(absZenithAngleDeg * DEG2RAD)
+      };
+    }
+
+    // =========================================================================
+    // 2. PROCEDURAL HIGH-RES EARTH & SUN TEXTURES (SELF-CONTAINED, ZERO CORS)
+    // =========================================================================
+    const CONTINENTS_LON_LAT = [
+      // North & Central America (detailed Mexico silhouette!)
+      [[-168,65],[-162,70],[-140,70],[-125,71],[-110,74],[-95,73],[-80,70],[-65,62],[-55,52],
+       [-60,46],[-67,45],[-70,42],[-75,36],[-80,32],[-80,25],[-82,25],[-84,30],[-89,30],
+       [-94,29],[-97,26],[-97.8,22.2],[-96.1,19.2],[-93.8,18.2],[-90.5,19.8],[-89.7,21.3],
+       [-86.8,21.2],[-88.2,18.5],[-87.5,16.0],[-83.5,15.0],[-83.0,10.0],[-79.5,9.0],[-77.5,8.5],
+       [-79.5,7.6],[-83.0,8.5],[-85.5,10.5],[-87.8,13.2],[-92.2,14.5],[-95.0,16.2],[-99.9,16.8],
+       [-104.3,19.1],[-106.4,23.2],[-109.5,26.8],[-113.8,31.2],[-114.6,31.0],[-112.0,27.0],
+       [-110.0,22.9],[-112.5,25.5],[-115.0,28.5],[-117.1,32.5],[-120.5,34.5],[-122.5,38.0],
+       [-124.5,43.0],[-124.5,48.5],[-130,54],[-138,59],[-148,60],[-160,56],[-165,61]],
+      // Cuba & Caribbean islands
+      [[-84.8,21.8],[-81.0,23.2],[-74.2,20.2],[-77.5,19.8],[-82.0,21.5]],
+      [[-74.3,19.8],[-68.4,18.6],[-71.5,17.8],[-74.4,18.4]],
+      // Greenland
+      [[-72,77],[-52,82],[-22,82],[-18,74],[-25,68],[-44,60],[-52,65],[-58,74]],
+      // South America
+      [[-77.5,8.5],[-75,11],[-70,12],[-62,10],[-50,1],[-35,-5],[-38,-14],[-40,-22],
+       [-48,-28],[-53,-34],[-62,-40],[-67,-46],[-66,-54],[-72,-54],[-74,-46],[-72,-35],
+       [-70,-18],[-77,-12],[-81,-5],[-79,2]],
+      // Africa
+      [[-17,15],[-12,28],[-6,36],[10,37],[12,33],[25,32],[32.5,31],[39,21],[43,12],[51,12],
+       [46,2],[40,-5],[40,-15],[35,-24],[28,-33],[18,-34],[14,-22],[12,-12],[9,4],[2,6],[-8,4],[-16,11]],
+      // Madagascar
+      [[49,-12],[50,-18],[47,-25],[44,-24],[44,-17]],
+      // Europe
+      [[-9,37],[-9,43],[-2,43],[-5,48],[2,51],[8,54],[8,58],[5,61],[15,69],[28,71],[42,67],
+       [58,69],[60,55],[46,45],[36,45],[29,41],[24,38],[18,40],[14,44],[9,44],[5,43],[0,39],[-5,36]],
+      // UK & Ireland
+      [[-5.5,50],[-2,51],[1.5,52.5],[-2,58],[-6,58],[-5,54]],
+      [[-10,52],[-6,52],[-6,55],[-9.5,54]],
+      // Asia
+      [[27,41],[36,37],[35,31],[43,13],[59,22],[56,26],[62,25],[72,20],[77,8],[82,16],
+       [90,22],[96,16],[103,2],[104,10],[109,13],[108,21],[118,24],[122,31],[120,38],
+       [126,35],[129,38],[135,44],[141,53],[155,58],[162,61],[178,66],[165,70],[135,72],
+       [105,77],[75,72],[60,69],[58,55],[46,45],[38,41]],
+      // Japan
+      [[130,31],[136,34],[141,38],[145,44],[140,42],[136,37],[131,34]],
+      // Sumatra / Java / Borneo / Philippines
+      [[95,5],[105,-5],[106,-7],[114,-8],[108,-6],[99,1]],
+      [[109,1],[118,6],[117,-3],[111,-3]],
+      [[120,18],[126,8],[122,6],[119,13]],
+      // Australia & New Zealand
+      [[114,-22],[122,-17],[130,-12],[136,-12],[137,-15],[142,-11],[146,-18],[153,-27],
+       [150,-37],[141,-38],[135,-34],[128,-32],[115,-34],[113,-27]],
+      [[173,-35],[178,-38],[172,-43],[167,-46],[171,-41]],
+      // Antarctica
+      [[-180,-72],[-150,-77],[-110,-74],[-75,-72],[-60,-64],[-45,-75],[-10,-70],[30,-69],[75,-68],[115,-67],[155,-70],[180,-72],[180,-90],[-180,-90]]
+    ];
+
+    function createEarthTextures() {
+      const w = 2048, h = 1024;
+      const colorCanvas = document.createElement('canvas');
+      colorCanvas.width = w;
+      colorCanvas.height = h;
+      const ctx = colorCanvas.getContext('2d');
+
+      const roughCanvas = document.createElement('canvas');
+      roughCanvas.width = w;
+      roughCanvas.height = h;
+      const rctx = roughCanvas.getContext('2d');
+
+      const lonToX = (lon) => ((lon + 180) / 360) * w;
+      const latToY = (lat) => ((90 - lat) / 180) * h;
+
+      // Deep ocean gradient
+      const oceanGrad = ctx.createLinearGradient(0, 0, 0, h);
+      oceanGrad.addColorStop(0.0, '#102d54');
+      oceanGrad.addColorStop(0.15, '#0b2244');
+      oceanGrad.addColorStop(0.5, '#092a54');
+      oceanGrad.addColorStop(0.85, '#0b2244');
+      oceanGrad.addColorStop(1.0, '#14335c');
+      ctx.fillStyle = oceanGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Glossy ocean roughness (darker = shinier in roughnessMap)
+      rctx.fillStyle = '#828282';
+      rctx.fillRect(0, 0, w, h);
+
+      // Subtle latitude/longitude graticule
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.11)';
+      ctx.lineWidth = 1;
+      for (let lon = -165; lon <= 180; lon += 15) {
+        const x = lonToX(lon);
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, h);
+        ctx.stroke();
+      }
+      for (let lat = -75; lat <= 75; lat += 15) {
+        const y = latToY(lat);
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+
+      // Continents fill with coastal halo
+      const drawPolygons = (targetCtx, fillStyle, strokeStyle, lineWidth) => {
+        targetCtx.fillStyle = fillStyle;
+        if (strokeStyle) {
+          targetCtx.strokeStyle = strokeStyle;
+          targetCtx.lineWidth = lineWidth;
+        }
+        for (const poly of CONTINENTS_LON_LAT) {
+          targetCtx.beginPath();
+          poly.forEach(([lon, lat], idx) => {
+            const x = lonToX(lon);
+            const y = latToY(lat);
+            if (idx === 0) targetCtx.moveTo(x, y);
+            else targetCtx.lineTo(x, y);
+          });
+          targetCtx.closePath();
+          targetCtx.fill();
+          if (strokeStyle) targetCtx.stroke();
+        }
+      };
+
+      // Shallow coastal shelf glow
+      drawPolygons(ctx, 'rgba(34, 211, 238, 0.14)', 'rgba(56, 189, 248, 0.25)', 10);
+
+      // Land gradient (polar tundra, temperate green, tropical & desert warmth)
+      const landGrad = ctx.createLinearGradient(0, 0, 0, h);
+      landGrad.addColorStop(0.0, '#dbeafe');
+      landGrad.addColorStop(0.14, '#4d7c5b');
+      landGrad.addColorStop(0.32, '#5c8c58');
+      landGrad.addColorStop(0.42, '#7c9452');
+      landGrad.addColorStop(0.5, '#3b7d4e');
+      landGrad.addColorStop(0.65, '#688c52');
+      landGrad.addColorStop(0.86, '#64748b');
+      landGrad.addColorStop(1.0, '#e2e8f0');
+
+      drawPolygons(ctx, landGrad, '#93c5fd', 1.6);
+      // Matte continents on roughness map
+      drawPolygons(rctx, '#d4d4d4', '#d4d4d4', 2);
+
+      // Subtle arid desert belts (Sahara, Northern Mexico/SW US, Arabia, Australia)
+      ctx.save();
+      ctx.globalCompositeOperation = 'source-atop';
+      const deserts = [
+        { lon: 10, lat: 23, rx: 140, ry: 50, color: 'rgba(194, 158, 102, 0.45)' },
+        { lon: -107, lat: 28, rx: 52, ry: 32, color: 'rgba(186, 150, 96, 0.38)' },
+        { lon: 46, lat: 23, rx: 60, ry: 32, color: 'rgba(194, 158, 102, 0.42)' },
+        { lon: 133, lat: -24, rx: 65, ry: 30, color: 'rgba(186, 134, 88, 0.36)' }
+      ];
+      for (const d of deserts) {
+        const cx = lonToX(d.lon);
+        const cy = latToY(d.lat);
+        const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, d.rx);
+        g.addColorStop(0, d.color);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, d.rx, d.ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Highlight Mexico City spot subtly on texture
+      const mxX = lonToX(CDMX_LON_DEG);
+      const mxY = latToY(CDMX_LAT_DEG);
+      const mxGlow = ctx.createRadialGradient(mxX, mxY, 1, mxX, mxY, 18);
+      mxGlow.addColorStop(0, 'rgba(52, 211, 153, 0.95)');
+      mxGlow.addColorStop(0.5, 'rgba(52, 211, 153, 0.35)');
+      mxGlow.addColorStop(1, 'rgba(52, 211, 153, 0)');
+      ctx.fillStyle = mxGlow;
+      ctx.beginPath();
+      ctx.arc(mxX, mxY, 18, 0, Math.PI * 2);
+      ctx.fill();
+
+      const mapTex = new THREE.CanvasTexture(colorCanvas);
+      mapTex.colorSpace = THREE.SRGBColorSpace;
+      mapTex.anisotropy = 8;
+
+      const roughTex = new THREE.CanvasTexture(roughCanvas);
+      roughTex.anisotropy = 4;
+
+      return { mapTex, roughTex };
+    }
+
+    // One camera-facing disk and corona; the gradient edge defines the solar limb.
+    function createSunTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+      const g = ctx.createRadialGradient(256, 256, 0, 256, 256, 256);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.135, '#fffde7');
+      g.addColorStop(0.15, '#fff5ae');
+      g.addColorStop(0.158, 'rgba(255, 225, 127, 0.65)');
+      g.addColorStop(0.25, 'rgba(255, 206, 99, 0.21)');
+      g.addColorStop(0.53, 'rgba(255, 188, 73, 0.055)');
+      g.addColorStop(1, 'rgba(255, 172, 59, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 512, 512);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createPlazaTexture() {
+      const size = 1024;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const c = size / 2;
+
+      // Circular stone plaza gradient
+      const bg = ctx.createRadialGradient(c, c, 20, c, c, c);
+      bg.addColorStop(0.0, '#cbd5e1');
+      bg.addColorStop(0.45, '#94a3b8');
+      bg.addColorStop(0.88, '#64748b');
+      bg.addColorStop(1.0, '#334155');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, size, size);
+
+      // Subtle radial paving tiles
+      ctx.strokeStyle = 'rgba(30, 41, 59, 0.25)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(c + Math.cos(a) * 45, c + Math.sin(a) * 45);
+        ctx.lineTo(c + Math.cos(a) * (c - 18), c + Math.sin(a) * (c - 18));
+        ctx.stroke();
+      }
+
+      // Degree calibration rings corresponding to zenith angle shadow distance (H=0.42, PlazaR=0.46)
+      const plazaR = 0.46;
+      const degRings = [10, 20, 30, 40];
+      for (const deg of degRings) {
+        const distUnits = OBELISK_HEIGHT * Math.tan(deg * DEG2RAD);
+        const pxR = (distUnits / plazaR) * c;
+        ctx.strokeStyle = deg === 20 ? 'rgba(15, 23, 42, 0.45)' : 'rgba(15, 23, 42, 0.28)';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.arc(c, c, pxR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+        ctx.font = 'bold 20px system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`${deg}°`, c + pxR * 0.707 + 6, c - pxR * 0.707);
+      }
+
+      // Main N-S and E-O meridian axes (remember: in plaza texture on CircleGeometry rotated -PI/2 around X:
+      // +U (right) = +X (East), -V (top of canvas) = -Z (North), bottom of canvas = +Z (South))
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(c, 36);
+      ctx.lineTo(c, size - 36);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(36, c);
+      ctx.lineTo(size - 36, c);
+      ctx.stroke();
+
+      // Outer golden brass border ring
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.arc(c, c, c - 14, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Inner zenith target ring right around the obelisk base
+      ctx.strokeStyle = '#d97706';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(c, c, 28, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Cardinal glyphs printed onto plaza stone
+      ctx.font = '900 40px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const drawBadge = (label, x, y, bgCol) => {
+        ctx.fillStyle = bgCol;
+        ctx.beginPath();
+        ctx.arc(x, y, 30, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(label, x, y + 2);
+      };
+      drawBadge('N', c, 64, '#0284c7');
+      drawBadge('S', c, size - 64, '#dc2626');
+      drawBadge('E', size - 64, c, '#334155');
+      drawBadge('O', 64, c, '#334155');
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+      return tex;
+    }
+
+    // =========================================================================
+    // 3. THREE.JS SCENE, LIGHTING, SUN, RAYS, EARTH, LATITUDE RINGS & CDMX PLAZA
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const labelsLayer = document.getElementById('labels-layer');
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 160);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.minDistance = 0.35;
+    controls.maxDistance = 32;
+
+    // Universe root transforms cleanly when switching between Orbital View and Surface View CDMX
+    const universeGroup = new THREE.Group();
+    scene.add(universeGroup);
+
+    // Subtle starfield in Earth-centered coordinates
+    const starfield = (() => {
+      const count = 1600;
+      const pos = new Float32Array(count * 3);
+      const col = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        const r = 45 + Math.random() * 55;
+        const theta = Math.acos(2 * Math.random() - 1);
+        const phi = Math.random() * Math.PI * 2;
+        pos[i * 3] = r * Math.sin(theta) * Math.cos(phi);
+        pos[i * 3 + 1] = r * Math.cos(theta);
+        pos[i * 3 + 2] = r * Math.sin(theta) * Math.sin(phi);
+        const tint = 0.72 + Math.random() * 0.28;
+        col[i * 3] = tint;
+        col[i * 3 + 1] = tint;
+        col[i * 3 + 2] = 0.85 + Math.random() * 0.15;
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      const mat = new THREE.PointsMaterial({ size: 0.16, vertexColors: true, transparent: true, opacity: 0.85 });
+      return new THREE.Points(geo, mat);
+    })();
+
+    // Lighting inside universeGroup
+    const ambientLight = new THREE.HemisphereLight(0x93c5fd, 0x1e293b, 0.56);
+    universeGroup.add(ambientLight);
+
+    const sunDirLight = new THREE.DirectionalLight(0xfff7e6, 3.0);
+    sunDirLight.position.set(-LIGHT_DISTANCE, 0, 0);
+    sunDirLight.castShadow = true;
+    sunDirLight.shadow.mapSize.set(2048, 2048);
+    sunDirLight.shadow.camera.near = 0.2;
+    sunDirLight.shadow.camera.far = 18;
+    sunDirLight.shadow.camera.left = -3.8;
+    sunDirLight.shadow.camera.right = 3.8;
+    sunDirLight.shadow.camera.top = 3.8;
+    sunDirLight.shadow.camera.bottom = -3.8;
+    sunDirLight.shadow.bias = -0.00018;
+    sunDirLight.shadow.normalBias = 0.001;
+    universeGroup.add(sunDirLight);
+    universeGroup.add(sunDirLight.target);
+
+    // Subtle night-side fill so continents & tropical lines remain legible in shadow
+    const nightFillLight = new THREE.DirectionalLight(0x38bdf8, 0.42);
+    nightFillLight.position.set(10, 3, 6);
+    universeGroup.add(nightFillLight);
+
+    // -------------------------------------------------------------------------
+    // THE SUN & PARALLEL RAY BUNDLE + CENTRAL ZENITH RAY
+    // -------------------------------------------------------------------------
+    // Direction at infinity: independent of the starfield, zoom and camera translation.
+    const sunDisk = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: createSunTexture(), depthWrite: false, toneMapped: false
+    }));
+    sunDisk.scale.set(32, 32, 1);
+    sunDisk.renderOrder = 1;
+    scene.add(sunDisk);
+
+    const sunHint = document.getElementById('sun-hint');
+    const sunDirection = new THREE.Vector3();
+    const sunProjection = new THREE.Vector3();
+
+    function updateSun() {
+      sunDirection.set(-1, 0, 0).applyQuaternion(universeGroup.quaternion);
+      sunDisk.position.copy(camera.position).addScaledVector(sunDirection, 140);
+      sunProjection.copy(sunDisk.position).project(camera);
+      sunHint.hidden = sunProjection.z < 1 && sunProjection.z > -1 &&
+        sunProjection.x >= -1 && (sunProjection.x + 1) * innerWidth / 2 <= sceneWidth &&
+        Math.abs(sunProjection.y) <= 1;
+      if (!sunHint.hidden) {
+        sunDirection.transformDirection(camera.matrixWorldInverse);
+        const angle = Math.atan2(-sunDirection.y, sunDirection.x);
+        sunHint.firstElementChild.style.transform = `rotate(${angle}rad)`;
+      }
+    }
+
+    // Parallel rays group (shown in Orbital View)
+    const orbitalRaysGroup = new THREE.Group();
+    universeGroup.add(orbitalRaysGroup);
+
+    const rayStartX = -55;
+    const parallelRayDefs = [
+      { y: 2.35, z: 0 },
+      { y: 1.55, z: 0 },
+      { y: 0.78, z: 0 },
+      { y: -0.78, z: 0 },
+      { y: -1.55, z: 0 },
+      { y: -2.35, z: 0 },
+      { y: 1.15, z: 1.15 },
+      { y: -1.15, z: 1.15 },
+      { y: 1.15, z: -1.15 },
+      { y: -1.15, z: -1.15 }
+    ];
+
+    const parallelRayMeshes = parallelRayDefs.map((def) => {
+      const rSq = EARTH_RADIUS * EARTH_RADIUS - def.y * def.y - def.z * def.z;
+      const endX = rSq > 0 ? -Math.sqrt(rSq) : 1.5;
+      const len = endX - rayStartX;
+      const grp = new THREE.Group();
+      grp.position.set(rayStartX + len / 2, def.y, def.z);
+
+      const shaft = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.016, 0.016, len, 10),
+        new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.42 })
+      );
+      shaft.rotation.z = -Math.PI / 2;
+      grp.add(shaft);
+
+      if (rSq > 0) {
+        const tip = new THREE.Mesh(
+          new THREE.ConeGeometry(0.055, 0.16, 12),
+          new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.8 })
+        );
+        tip.rotation.z = -Math.PI / 2;
+        tip.position.x = len / 2 - 0.08;
+        grp.add(tip);
+
+        const dot = new THREE.Mesh(
+          new THREE.SphereGeometry(0.045, 12, 12),
+          new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.75 })
+        );
+        dot.position.x = len / 2;
+        grp.add(dot);
+      }
+
+      orbitalRaysGroup.add(grp);
+      return grp;
+    });
+
+    // Central zenith ray along y=0, z=0 hitting (-EARTH_RADIUS, 0, 0)
+    const zenithEndX = -EARTH_RADIUS;
+    const zenithLen = zenithEndX - rayStartX;
+    const zenithRayGroup = new THREE.Group();
+    orbitalRaysGroup.add(zenithRayGroup);
+
+    const zenithCore = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.036, 0.036, zenithLen, 16),
+      new THREE.MeshBasicMaterial({ color: 0xff4d4d })
+    );
+    zenithCore.rotation.z = -Math.PI / 2;
+    zenithCore.position.set(rayStartX + zenithLen / 2, 0, 0);
+    zenithRayGroup.add(zenithCore);
+
+    const zenithAura = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.09, 0.09, zenithLen, 16),
+      new THREE.MeshBasicMaterial({
+        color: 0xfbbf24,
+        transparent: true,
+        opacity: 0.34,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      })
+    );
+    zenithAura.rotation.z = -Math.PI / 2;
+    zenithAura.position.set(rayStartX + zenithLen / 2, 0, 0);
+    zenithRayGroup.add(zenithAura);
+
+    const zenithArrow = new THREE.Mesh(
+      new THREE.ConeGeometry(0.11, 0.28, 16),
+      new THREE.MeshBasicMaterial({ color: 0xff5959 })
+    );
+    zenithArrow.rotation.z = -Math.PI / 2;
+    zenithArrow.position.set(zenithEndX - 0.14, 0, 0);
+    zenithRayGroup.add(zenithArrow);
+
+    // Animated light pulses traveling along the Zenith Ray
+    const zenithPulses = [];
+    const pulseCount = Math.ceil(zenithLen / 1.6);
+    for (let i = 0; i < pulseCount; i++) {
+      const p = new THREE.Mesh(
+        new THREE.SphereGeometry(0.068, 14, 14),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.9 })
+      );
+      p.userData.phase = i / pulseCount;
+      zenithRayGroup.add(p);
+      zenithPulses.push(p);
+    }
+
+    // Impact ring & 90° perpendicular target at subsolar point (-EARTH_RADIUS, 0, 0)
+    const subsolarImpactRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.08, 0.145, 32),
+      new THREE.MeshBasicMaterial({ color: 0xff5252, side: THREE.DoubleSide, transparent: true, opacity: 0.95 })
+    );
+    subsolarImpactRing.rotation.y = Math.PI / 2;
+    subsolarImpactRing.position.set(-EARTH_RADIUS - 0.018, 0, 0);
+    zenithRayGroup.add(subsolarImpactRing);
+
+    // Label anchor for Zenith Ray
+    const zenithRayAnchor = new THREE.Object3D();
+    zenithRayAnchor.position.set(zenithEndX - 1.35, 0.35, 0);
+    zenithRayGroup.add(zenithRayAnchor);
+
+    const rayMaterials = [];
+    orbitalRaysGroup.traverse(obj => {
+      if (!obj.isMesh) return;
+      obj.material.transparent = true;
+      obj.material.userData.baseOpacity = obj.material.opacity;
+      rayMaterials.push(obj.material);
+    });
+
+    function fadeRays(factor) {
+      orbitalRaysGroup.visible = factor > 0;
+      for (const mat of rayMaterials) mat.opacity = mat.userData.baseOpacity * factor;
+    }
+
+    // -------------------------------------------------------------------------
+    // EARTH SPHERE, KEY LATITUDES, AXIAL TILT POLE & CDMX PLAZA
+    // -------------------------------------------------------------------------
+    const earthRootGroup = new THREE.Group();
+    universeGroup.add(earthRootGroup);
+    // Share the axis rod's annual tilt, independent of the globe texture's longitude.
+    earthRootGroup.add(starfield);
+
+    // Only the surface spins during the first part of the story; the stars do not.
+    const dailyRotation = new THREE.Group();
+    earthRootGroup.add(dailyRotation);
+
+    // Rotate Earth texture so CDMX (lon = -99.13° W) aligns with +X_local (noon meridian)
+    const { mapTex, roughTex } = createEarthTextures();
+    const earthSphere = new THREE.Mesh(
+      new THREE.SphereGeometry(EARTH_RADIUS, 96, 64),
+      new THREE.MeshStandardMaterial({
+        map: mapTex,
+        roughnessMap: roughTex,
+        roughness: 0.78,
+        metalness: 0.06
+      })
+    );
+    earthSphere.rotation.y = -CDMX_LON_DEG * DEG2RAD;
+    earthSphere.receiveShadow = true;
+    dailyRotation.add(earthSphere);
+
+    // Subtle atmospheric Fresnel rim halo
+    const atmosphereMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(EARTH_RADIUS * 1.032, 64, 48),
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: THREE.BackSide,
+        blending: THREE.AdditiveBlending,
+        uniforms: {
+          glowColor: { value: new THREE.Color(0x38bdf8) }
+        },
+        vertexShader: `
+          varying vec3 vNormal;
+          varying vec3 vViewPos;
+          void main() {
+            vNormal = normalize(normalMatrix * normal);
+            vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+            vViewPos = -mvPosition.xyz;
+            gl_Position = projectionMatrix * mvPosition;
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 glowColor;
+          varying vec3 vNormal;
+          varying vec3 vViewPos;
+          void main() {
+            float viewDot = dot(normalize(vViewPos), normalize(vNormal));
+            float rim = pow(clamp(0.72 - viewDot, 0.0, 1.0), 2.4);
+            gl_FragColor = vec4(glowColor, rim * 0.75);
+          }
+        `
+      })
+    );
+    earthRootGroup.add(atmosphereMesh);
+
+    // The opaque plaza marks its visible pixels before the transparent parallels render.
+    const plazaStencil = { stencilWrite: true, stencilRef: 1, stencilZPass: THREE.ReplaceStencilOp };
+    const latitudeRingMaterials = [];
+    function createLatitudeRing(latDeg, colorHex, tubeRadius, opacity = 0.95) {
+      const latRad = latDeg * DEG2RAD;
+      const r = EARTH_RADIUS * Math.cos(latRad) + 0.012;
+      const y = EARTH_RADIUS * Math.sin(latRad);
+      const mat = new THREE.MeshBasicMaterial({
+        color: colorHex, transparent: true, opacity,
+        stencilWrite: true, stencilRef: plazaStencil.stencilRef, stencilFunc: THREE.NotEqualStencilFunc
+      });
+      mat.userData.baseOpacity = opacity;
+      latitudeRingMaterials.push(mat);
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(r, tubeRadius, 14, 140),
+        mat
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = y;
+      earthRootGroup.add(ring);
+      return ring;
+    }
+
+    createLatitudeRing(23.5, 0xfb923c, 0.021, 0.96);      // Trópico de Cáncer
+    createLatitudeRing(19.4, 0x34d399, 0.014, 0.85);      // Paralelo CDMX
+    createLatitudeRing(0.0, 0x38bdf8, 0.023, 0.98);       // Ecuador
+    createLatitudeRing(-23.5, 0xf472b6, 0.021, 0.96);     // Trópico de Capricornio
+
+    // Earth Spin Axis Rod (shows 23.5° axial tilt clearly)
+    const axisRod = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.02, 0.02, EARTH_RADIUS * 2.55, 12),
+      new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.72 })
+    );
+    earthRootGroup.add(axisRod);
+
+    const northPoleCap = new THREE.Mesh(
+      new THREE.ConeGeometry(0.065, 0.16, 12),
+      new THREE.MeshBasicMaterial({ color: 0xfef08a })
+    );
+    northPoleCap.position.y = EARTH_RADIUS * 1.275 + 0.06;
+    earthRootGroup.add(northPoleCap);
+
+    // 3D Label Anchors on Earth (placed cleanly on the sunlit front-right arc so each sits on its ring)
+    function makeLatAnchor(latDeg, azimDeg, rOffset = 0.04) {
+      const obj = new THREE.Object3D();
+      const lat = latDeg * DEG2RAD;
+      const az = azimDeg * DEG2RAD;
+      const r = EARTH_RADIUS + rOffset;
+      obj.position.set(
+        r * Math.cos(lat) * Math.cos(az),
+        r * Math.sin(lat),
+        -r * Math.cos(lat) * Math.sin(az)
+      );
+      earthRootGroup.add(obj);
+      return obj;
+    }
+
+    const anchorCancer = makeLatAnchor(23.5, 42, 0.06);
+    const anchorEquator = makeLatAnchor(0.0, 42, 0.06);
+    const anchorCapricorn = makeLatAnchor(-23.5, 42, 0.06);
+    const anchorNorthPole = new THREE.Object3D();
+    anchorNorthPole.position.set(0, EARTH_RADIUS * 1.36, 0);
+    earthRootGroup.add(anchorNorthPole);
+
+    // -------------------------------------------------------------------------
+    // CDMX MARKER, OBSERVATORY PLAZA & OBELISK (at +19.4° N on Noon Meridian +X_local)
+    // -------------------------------------------------------------------------
+    const cdmxGroup = new THREE.Group();
+    cdmxGroup.position.set(
+      (EARTH_RADIUS + 0.006) * Math.cos(CDMX_LAT_RAD),
+      (EARTH_RADIUS + 0.006) * Math.sin(CDMX_LAT_RAD),
+      0
+    );
+    // Align cdmxGroup local axes to ENU:
+    // Local +Y -> Surface Normal (Up), Local +X -> East (-Z_earth), Local +Z -> South (-t_north)
+    // Remember in Earth's noon frame:
+    //   +X_earth = u_noon
+    //   +Y_earth = u_pole
+    //   +Z_earth = u_west = u_noon x u_pole
+    // At CDMX (+X_earth, +Y_earth plane at lat=phi):
+    //   Up    = (cos phi, sin phi, 0)
+    //   East  = (0, 0, -1)
+    //   South = (sin phi, -cos phi, 0)
+    const cdmxBasis = new THREE.Matrix4().makeBasis(
+      new THREE.Vector3(0, 0, -1),                                             // +X = East
+      new THREE.Vector3(Math.cos(CDMX_LAT_RAD), Math.sin(CDMX_LAT_RAD), 0),  // +Y = Up (Normal)
+      new THREE.Vector3(Math.sin(CDMX_LAT_RAD), -Math.cos(CDMX_LAT_RAD), 0)  // +Z = South
+    );
+    cdmxGroup.quaternion.setFromRotationMatrix(cdmxBasis);
+    dailyRotation.add(cdmxGroup);
+
+    // The pulsing city marker is only a guide during the introduction.
+    const cdmxBeacon = new THREE.Mesh(
+      new THREE.RingGeometry(0.11, 0.17, 36),
+      new THREE.MeshBasicMaterial({ color: 0x34d399, side: THREE.DoubleSide, transparent: true })
+    );
+    cdmxBeacon.rotation.x = -Math.PI / 2;
+    cdmxBeacon.position.y = 0.018;
+    cdmxGroup.add(cdmxBeacon);
+
+    const cityLight = new THREE.Mesh(
+      new THREE.SphereGeometry(0.085, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0x5effbf, toneMapped: false })
+    );
+    cityLight.position.y = 0.075;
+    cityLight.visible = false;
+    cdmxGroup.add(cityLight);
+
+    // Circular Observatory Plaza (flush on Earth surface, open-ended tapered skirt avoids Z-fighting)
+    const plazaGroup = new THREE.Group();
+    cdmxGroup.add(plazaGroup);
+    const plazaRadius = 0.46;
+    const plazaTex = createPlazaTexture();
+    const plazaTop = new THREE.Mesh(
+      new THREE.CircleGeometry(plazaRadius, 64),
+      new THREE.MeshStandardMaterial({
+        ...plazaStencil,
+        map: plazaTex,
+        roughness: 0.75,
+        metalness: 0.08,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1
+      })
+    );
+    plazaTop.rotation.x = -Math.PI / 2;
+    plazaTop.position.y = 0;
+    plazaTop.receiveShadow = true;
+    plazaGroup.add(plazaTop);
+
+    const plazaSkirt = new THREE.Mesh(
+      new THREE.CylinderGeometry(plazaRadius, plazaRadius * 1.03, 0.052, 64, 1, true),
+      new THREE.MeshStandardMaterial({ ...plazaStencil, color: 0x334155, roughness: 0.85, side: THREE.DoubleSide })
+    );
+    plazaSkirt.position.y = -0.026;
+    plazaGroup.add(plazaSkirt);
+
+    // Obelisk Monument (slender tapered stone shaft + gold apex)
+    const obeliskGroup = new THREE.Group();
+    plazaGroup.add(obeliskGroup);
+
+    const plinth = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.021, 0.025, 0.004, 24),
+      new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.6, metalness: 0.2 })
+    );
+    plinth.position.y = 0.002;
+    plinth.receiveShadow = true;
+    obeliskGroup.add(plinth);
+
+    const shaftH = 0.365;
+    const shaft = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.0055, 0.0155, shaftH, 4),
+      new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.42, metalness: 0.12 })
+    );
+    shaft.rotation.y = Math.PI / 4;
+    shaft.position.y = 0.004 + shaftH / 2;
+    shaft.castShadow = true;
+    shaft.receiveShadow = true;
+    obeliskGroup.add(shaft);
+
+    const pyramidionH = OBELISK_HEIGHT - 0.004 - shaftH;
+    const pyramidion = new THREE.Mesh(
+      new THREE.ConeGeometry(0.0055 * Math.SQRT2, pyramidionH, 4),
+      new THREE.MeshStandardMaterial({
+        color: 0xfbbf24,
+        emissive: 0x92400e,
+        emissiveIntensity: 0.45,
+        roughness: 0.25,
+        metalness: 0.8
+      })
+    );
+    pyramidion.rotation.y = Math.PI / 4;
+    pyramidion.position.y = 0.004 + shaftH + pyramidionH / 2;
+    pyramidion.castShadow = true;
+    obeliskGroup.add(pyramidion);
+
+    // Precision geometric shadow-guide line & tip indicator (vanishes completely on Día sin Sombra)
+    const shadowGuideGroup = new THREE.Group();
+    shadowGuideGroup.position.y = 0.003;
+    plazaGroup.add(shadowGuideGroup);
+
+    const shadowStrip = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.012, 1),
+      new THREE.MeshBasicMaterial({
+        color: 0x0f172a,
+        transparent: true,
+        opacity: 0.72,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2
+      })
+    );
+    shadowStrip.rotation.x = -Math.PI / 2;
+    shadowStrip.position.z = -0.5;
+    shadowGuideGroup.add(shadowStrip);
+
+    const shadowTipDot = new THREE.Mesh(
+      new THREE.RingGeometry(0.008, 0.015, 24),
+      new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        side: THREE.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2
+      })
+    );
+    shadowTipDot.rotation.x = -Math.PI / 2;
+    shadowGuideGroup.add(shadowTipDot);
+
+    // Surface View Solar Beam + Zenith Angle Arc (only shown in Surface CDMX view)
+    const surfaceRayGroup = new THREE.Group();
+    surfaceRayGroup.visible = false;
+    cdmxGroup.add(surfaceRayGroup);
+
+    // Vertical zenith dashed reference rod above obelisk
+    const zenithRefGeo = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(0, OBELISK_HEIGHT, 0),
+      new THREE.Vector3(0, OBELISK_HEIGHT + 0.34, 0)
+    ]);
+    const zenithRefLine = new THREE.Line(
+      zenithRefGeo,
+      new THREE.LineDashedMaterial({ color: 0x94a3b8, dashSize: 0.022, gapSize: 0.018, transparent: true, opacity: 0.75 })
+    );
+    zenithRefLine.computeLineDistances();
+    surfaceRayGroup.add(zenithRefLine);
+
+    // Incoming red/gold solar beam hitting the obelisk tip
+    const incomingBeamPivot = new THREE.Group();
+    incomingBeamPivot.position.set(0, OBELISK_HEIGHT, 0);
+    surfaceRayGroup.add(incomingBeamPivot);
+
+    const incomingBeam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.0045, 0.0045, 0.48, 12),
+      new THREE.MeshBasicMaterial({ color: 0xff5252, transparent: true, opacity: 0.94 })
+    );
+    incomingBeam.position.y = 0.255;
+    incomingBeamPivot.add(incomingBeam);
+
+    const incomingBeamGlow = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.013, 0.013, 0.48, 12),
+      new THREE.MeshBasicMaterial({
+        color: 0xfbbf24,
+        transparent: true,
+        opacity: 0.32,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      })
+    );
+    incomingBeamGlow.position.y = 0.255;
+    incomingBeamPivot.add(incomingBeamGlow);
+
+    const incomingArrow = new THREE.Mesh(
+      new THREE.ConeGeometry(0.014, 0.036, 14),
+      new THREE.MeshBasicMaterial({ color: 0xff5252 })
+    );
+    incomingArrow.rotation.x = Math.PI;
+    incomingArrow.position.y = 0.022;
+    incomingBeamPivot.add(incomingArrow);
+
+    // Subtle parallel companion sun rays flanking the obelisk in Surface View
+    for (const ox of [-0.18, 0.18]) {
+      const comp = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.0022, 0.0022, 0.48, 8),
+        new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.32 })
+      );
+      comp.position.set(ox, 0.255, 0);
+      incomingBeamPivot.add(comp);
+    }
+
+    const anchorSurfaceRay = new THREE.Object3D();
+    anchorSurfaceRay.position.set(0, 0.12, 0);
+    incomingBeamPivot.add(anchorSurfaceRay);
+
+    // Dynamic zenith angle arc mesh in YZ plane (between +Y zenith and sun ray)
+    const angleArcLine = new THREE.Line(
+      new THREE.BufferGeometry(),
+      new THREE.LineBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.92 })
+    );
+    surfaceRayGroup.add(angleArcLine);
+
+    // Surface anchors for labels
+    const anchorCdmxOrbital = new THREE.Object3D();
+    anchorCdmxOrbital.position.set(0, OBELISK_HEIGHT + 0.16, 0);
+    cdmxGroup.add(anchorCdmxOrbital);
+
+    const anchorObeliskSurface = new THREE.Object3D();
+    anchorObeliskSurface.position.set(0, OBELISK_HEIGHT * 0.62, 0);
+    cdmxGroup.add(anchorObeliskSurface);
+
+    const anchorNorthCardinal = new THREE.Object3D();
+    anchorNorthCardinal.position.set(0, 0.04, -plazaRadius + 0.03);
+    cdmxGroup.add(anchorNorthCardinal);
+
+    const anchorSouthCardinal = new THREE.Object3D();
+    anchorSouthCardinal.position.set(0, 0.04, plazaRadius - 0.03);
+    cdmxGroup.add(anchorSouthCardinal);
+
+    // =========================================================================
+    // 4. PROJECTED HTML LABELS SYSTEM
+    // =========================================================================
+    function createLabelEl(text, dotColor, extraClass = '') {
+      const el = document.createElement('div');
+      el.className = `scene-label ${extraClass}`.trim();
+      if (dotColor) {
+        const dot = document.createElement('span');
+        dot.className = 'dot';
+        dot.style.background = dotColor;
+        dot.style.boxShadow = `0 0 8px ${dotColor}`;
+        el.appendChild(dot);
+      }
+      const txt = document.createElement('span');
+      txt.textContent = text;
+      el.appendChild(txt);
+      labelsLayer.appendChild(el);
+      return { el, txt };
+    }
+
+    const zenithLabel = createLabelEl('Rayo cenital · 90°', '#ff5959', 'zenith-label');
+    const zenithLatitude = document.createElement('span');
+    zenithLatitude.className = 'zenith-latitude';
+    zenithLabel.txt.appendChild(zenithLatitude);
+
+    const labels = [
+      { id: 'city', anchor: cityLight, mode: 'intro', occludeSphere: true, ...createLabelEl('CDMX', '#34d399', 'city-pin') },
+      { id: 'zenithRay', anchor: zenithRayAnchor, mode: 'orbital', occludeSphere: false, ...zenithLabel },
+      { id: 'cancer', anchor: anchorCancer, mode: 'orbital', occludeSphere: true, ...createLabelEl('Trópico de Cáncer (23.5° N)', '#fb923c', 'latitude') },
+      { id: 'cdmx', anchor: anchorCdmxOrbital, mode: 'orbital', occludeSphere: true, ...createLabelEl('Latitud CDMX (19.4° N)', '#34d399') },
+      { id: 'equator', anchor: anchorEquator, mode: 'orbital', occludeSphere: true, ...createLabelEl('Ecuador (0°)', '#38bdf8', 'latitude') },
+      { id: 'capricorn', anchor: anchorCapricorn, mode: 'orbital', occludeSphere: true, ...createLabelEl('Trópico de Capricornio (23.5° S)', '#f472b6', 'latitude') },
+      { id: 'pole', anchor: anchorNorthPole, mode: 'orbital', occludeSphere: false, ...createLabelEl('Eje 23.5° (N)', '#fde047') },
+      { id: 'obeliskSurf', anchor: anchorObeliskSurface, mode: 'surface', occludeSphere: false, ...createLabelEl('Obelisco CDMX (19.4° N)', '#34d399') },
+      { id: 'raySurf', anchor: anchorSurfaceRay, mode: 'surface', occludeSphere: false, ...createLabelEl('Rayo Solar', '#ff5959') },
+      { id: 'northSurf', anchor: anchorNorthCardinal, mode: 'surface', occludeSphere: false, ...createLabelEl('NORTE (N)', null, 'cardinal') },
+      { id: 'southSurf', anchor: anchorSouthCardinal, mode: 'surface', occludeSphere: false, ...createLabelEl('SUR (S)', null, 'cardinal') }
+    ];
+
+    const _projVec = new THREE.Vector3();
+    const _earthCenterWorld = new THREE.Vector3();
+    const _camToEarth = new THREE.Vector3();
+    const _earthToAnchor = new THREE.Vector3();
+
+    function updateLabels(surfaceBlend) {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const activeMode = introActive ? 'intro' : surfaceBlend > 0.5 ? 'surface' : 'orbital';
+      const modeFade = surfaceBlend > 0.5
+        ? Math.min(1, (surfaceBlend - 0.5) * 2.5)
+        : Math.min(1, (0.5 - surfaceBlend) * 2.5);
+
+      earthRootGroup.getWorldPosition(_earthCenterWorld);
+      _camToEarth.copy(camera.position).sub(_earthCenterWorld).normalize();
+
+      const visibleBoxes = [];
+
+      for (const item of labels) {
+        if (item.mode !== activeMode || (introActive && !cityLight.visible)) {
+          item.el.style.opacity = '0';
+          continue;
+        }
+        item.anchor.getWorldPosition(_projVec);
+
+        let occluded = false;
+        if (item.occludeSphere) {
+          _earthToAnchor.copy(_projVec).sub(_earthCenterWorld).normalize();
+          if (_earthToAnchor.dot(_camToEarth) < (introActive ? 0.02 : -0.18)) {
+            occluded = true;
+          }
+        }
+
+        _projVec.project(camera);
+        if (_projVec.z > 1 || _projVec.z < -1 || occluded) {
+          item.el.style.opacity = '0';
+          continue;
+        }
+
+        let sx = (_projVec.x * 0.5 + 0.5) * w;
+        let sy = (-_projVec.y * 0.5 + 0.5) * h;
+        if (introActive || item.id === 'cdmx') sy -= 28;
+        if (item.id === 'pole' && sx < headerRight + 50) sy = Math.max(sy, headerBottom + 16);
+
+        if (sx < 40 || sx > w - 40 || sy < 40 || sy > h - 40) {
+          item.el.style.opacity = '0';
+          continue;
+        }
+
+        // Keep the two-line caption above the ray. Move nearby latitude
+        // labels alongside it rather than letting them cover its second line.
+        const estW = item.el.offsetWidth || 150;
+        const estH = item.el.offsetHeight || 26;
+        if (!introActive) sx = THREE.MathUtils.clamp(sx, estW / 2 + 6, sceneWidth - estW / 2 - 6);
+        if (item.id === 'zenithRay') sy -= estH / 2;
+        for (const box of visibleBoxes) {
+          if (Math.abs(sx - box.x) < (estW + box.w) * 0.5 + 6 &&
+              Math.abs(sy - box.y) < (estH + box.h) * 0.5 + 4) {
+            if (box.id === 'zenithRay') {
+              const beside = box.x + (sx >= box.x ? 1 : -1) * ((estW + box.w) / 2 + 6);
+              if (beside >= estW / 2 + 6 && beside <= sceneWidth - estW / 2 - 6) {
+                sx = beside;
+                continue;
+              }
+            }
+            sy = box.y + (sy >= box.y ? (estH + box.h) * 0.5 + 6 : -(estH + box.h) * 0.5 - 6);
+          }
+        }
+        visibleBoxes.push({ id: item.id, x: sx, y: sy, w: estW, h: estH });
+
+        item.el.style.left = `${sx.toFixed(1)}px`;
+        item.el.style.top = `${sy.toFixed(1)}px`;
+        item.el.style.opacity = `${modeFade.toFixed(2)}`;
+      }
+    }
+
+    // =========================================================================
+    // 5. SIMULATION STATE, EARTH ORIENTATION & CAMERA TRANSITIONS
+    // =========================================================================
+    let currentDay = calendar.today;
+    let isPlaying = false;
+    let eventHold = null;
+    let lastCompletedEvent = null;
+    const PLAYBACK_SPEED = 19; // days per second outside the approaches
+    let viewMode = 'orbital'; // 'orbital' | 'surface'
+    let surfaceBlend = 0; // 0 = Orbital View, 1 = Surface View CDMX
+    let targetSurfaceBlend = 0;
+
+    // Camera presets
+    const ORBITAL_TARGET = new THREE.Vector3();
+    const ORBITAL_CAM_POS = new THREE.Vector3(-5.7, 2.8, 13.3);
+    const SURFACE_TARGET = new THREE.Vector3(0.06, 0.23, 0.0);
+    const SURFACE_CAM_POS = new THREE.Vector3(1.18, 0.60, 0.58);
+    const surfaceMinDistance = SURFACE_CAM_POS.distanceTo(SURFACE_TARGET);
+
+    const INTRO_CAM_POS = new THREE.Vector3(-5.5, 3.9, 12);
+    const PLAZA_CAM_DIRECTION = new THREE.Vector3(1.4, 0.88, 0.48).normalize();
+    let plazaCameraDistance;
+    const PLAZA_TARGET = new THREE.Vector3(0, 0.20, 0);
+
+    const _pVec = new THREE.Vector3();
+    const _sVec = new THREE.Vector3(-1, 0, 0);
+    const _uNoon = new THREE.Vector3();
+    const _uWest = new THREE.Vector3();
+    const _earthBasis = new THREE.Matrix4();
+    const _cdmxWorldPos = new THREE.Vector3();
+    const _cdmxWorldQuat = new THREE.Quaternion();
+    const _invQuat = new THREE.Quaternion();
+    const _identityQuat = new THREE.Quaternion();
+    const _zeroVec = new THREE.Vector3(0, 0, 0);
+    const _targetUniPos = new THREE.Vector3();
+
+    function applySolarOrientation(state) {
+      // Earth's axis unit vector in Sun-Earth co-rotating frame:
+      // At lam = 90° (Jun 21): North pole tilts toward Sun (-X) by 23.5°
+      // At lam = 270° (Dec 21): North pole tilts away from Sun (+X) by 23.5°
+      // At lam = 0° (Mar 20): North pole tilts perpendicular (+Z) by 23.5°
+      _pVec.set(
+        -Math.sin(state.tiltRad) * Math.sin(state.lamRad),
+        Math.cos(state.tiltRad),
+        Math.sin(state.tiltRad) * Math.cos(state.lamRad)
+      ).normalize();
+
+      // Noon meridian equatorial point facing Sun (-X)
+      const sDotP = _sVec.dot(_pVec);
+      _uNoon.copy(_sVec).addScaledVector(_pVec, -sDotP).normalize();
+
+      // West direction = uNoon x uPole (verified right-handed match with SphereGeometry +Z)
+      _uWest.crossVectors(_uNoon, _pVec).normalize();
+
+      _earthBasis.makeBasis(_uNoon, _pVec, _uWest);
+      earthRootGroup.quaternion.setFromRotationMatrix(_earthBasis);
+      earthRootGroup.updateMatrixWorld(true);
+
+      // Update Surface View Sun Ray & Geometric Shadow Indicator
+      const zenithRad = state.zenithDiffDeg * DEG2RAD;
+      incomingBeamPivot.rotation.x = zenithRad;
+
+      // Update Zenith Angle Arc in YZ plane
+      const arcPts = [];
+      const arcR = 0.22;
+      const steps = 16;
+      for (let i = 0; i <= steps; i++) {
+        const a = (i / steps) * zenithRad;
+        arcPts.push(new THREE.Vector3(0, OBELISK_HEIGHT + arcR * Math.cos(a), arcR * Math.sin(a)));
+      }
+      angleArcLine.geometry.dispose();
+      angleArcLine.geometry = new THREE.BufferGeometry().setFromPoints(arcPts);
+      angleArcLine.visible = !state.isZenithDay;
+
+      // Geometric shadow guide on plaza floor (vanishes completely when isZenithDay is true!)
+      if (state.isZenithDay) {
+        shadowGuideGroup.visible = false;
+        cdmxBeacon.material.color.setHex(0xfbbf24);
+      } else {
+        shadowGuideGroup.visible = true;
+        cdmxBeacon.material.color.setHex(0x34d399);
+        const signedLen = -OBELISK_HEIGHT * Math.tan(zenithRad); // +zenithDiff (Sun South) -> -Z (North)
+        const absLen = Math.min(plazaRadius - 0.025, Math.abs(signedLen));
+        const dirSign = Math.sign(signedLen);
+        shadowStrip.scale.y = Math.max(0.001, absLen);
+        shadowStrip.position.z = dirSign * absLen * 0.5;
+        shadowTipDot.position.z = dirSign * absLen;
+      }
+    }
+
+    function updateUniverseTransform(blend, ringFade = 1) {
+      // Smoothly transform universeGroup so in Surface View (blend=1), CDMX plaza sits at (0,0,0) with +Y=Up, -Z=North
+      // Fade orbital latitude rings smoothly out in Surface View.
+      const orbitalRingFactor = Math.max(0, 1 - blend * 2.5) * ringFade;
+      for (const mat of latitudeRingMaterials) {
+        mat.opacity = mat.userData.baseOpacity * orbitalRingFactor;
+        mat.visible = orbitalRingFactor > 0.02;
+      }
+      cdmxBeacon.visible = introActive && cityLight.visible;
+      nightFillLight.intensity = THREE.MathUtils.lerp(0.42, 0.12, blend);
+      ambientLight.intensity = THREE.MathUtils.lerp(0.56, 0.34, blend);
+
+      if (blend <= 0.0001) {
+        universeGroup.quaternion.identity();
+        universeGroup.position.set(0, 0, 0);
+        sunDirLight.target.position.set(0, 0, 0);
+        sunDirLight.position.set(-LIGHT_DISTANCE, 0, 0);
+        const c = sunDirLight.shadow.camera;
+        c.left = -3.8; c.right = 3.8; c.top = 3.8; c.bottom = -3.8;
+        c.updateProjectionMatrix();
+        orbitalRaysGroup.visible = true;
+        surfaceRayGroup.visible = false;
+        return;
+      }
+
+      // Compute CDMX world transform when universeGroup is at identity
+      universeGroup.quaternion.identity();
+      universeGroup.position.set(0, 0, 0);
+      universeGroup.updateMatrixWorld(true);
+
+      cdmxGroup.getWorldPosition(_cdmxWorldPos);
+      cdmxGroup.getWorldQuaternion(_cdmxWorldQuat);
+
+      _invQuat.copy(_cdmxWorldQuat).invert();
+      universeGroup.quaternion.copy(_identityQuat).slerp(_invQuat, blend);
+
+      // After rotating universeGroup, CDMX sits at rotated(_cdmxWorldPos)
+      _targetUniPos.copy(_cdmxWorldPos).applyQuaternion(universeGroup.quaternion).negate();
+      universeGroup.position.copy(_zeroVec).lerp(_targetUniPos, blend);
+      universeGroup.updateMatrixWorld(true);
+
+      // Focus directional shadow camera tightly on CDMX obelisk when zoomed into Surface View
+      const cdmxLocalInUni = cdmxGroup.getWorldPosition(new THREE.Vector3());
+      universeGroup.worldToLocal(cdmxLocalInUni);
+
+      sunDirLight.target.position.lerpVectors(_zeroVec, cdmxLocalInUni, blend);
+      const tightSunPos = cdmxLocalInUni.clone().add(new THREE.Vector3(-4.0, 0, 0));
+      sunDirLight.position.lerpVectors(new THREE.Vector3(-LIGHT_DISTANCE, 0, 0), tightSunPos, blend);
+
+      const halfBox = THREE.MathUtils.lerp(3.8, 0.56, blend);
+      const sc = sunDirLight.shadow.camera;
+      sc.left = -halfBox; sc.right = halfBox; sc.top = halfBox; sc.bottom = -halfBox;
+      sc.updateProjectionMatrix();
+
+      orbitalRaysGroup.visible = blend < 0.45;
+      surfaceRayGroup.visible = blend >= 0.45;
+    }
+
+    // =========================================================================
+    // 6. UI ELEMENTS & INTERACTION HANDLERS
+    // =========================================================================
+    const slider = document.getElementById('day-slider');
+    const sliderTrack = document.querySelector('.slider-track');
+    const noonDate = document.getElementById('noon-date');
+    const infoDate = document.getElementById('info-date');
+    const infoSeason = document.getElementById('info-season');
+    const infoZenithLat = document.getElementById('info-zenith-lat');
+    const infoZenithPlace = document.getElementById('info-zenith-place');
+    const infoShadowAngle = document.getElementById('info-shadow-angle');
+    const infoSolarAlt = document.getElementById('info-solar-alt');
+    const infoShadowDir = document.getElementById('info-shadow-dir');
+    const latMarkerDot = document.getElementById('lat-marker-dot');
+    const zenithAlert = document.getElementById('zenith-alert');
+    const miniEarthGroup = document.getElementById('mini-earth-group');
+
+    const btnPlay = document.getElementById('btn-play');
+    const discoverText = btnPlay.textContent;
+    const btnOrbital = document.getElementById('btn-view-orbital');
+    const btnSurface = document.getElementById('btn-view-surface');
+    const noonTime = document.getElementById('noon-time');
+    const mobileNoon = document.getElementById('mobile-noon');
+    const alertText = document.getElementById('zenith-alert-text');
+    const eventDetail = document.getElementById('event-detail');
+    const eventCountdown = document.getElementById('event-countdown');
+    const eventProgress = document.getElementById('event-progress');
+    const todayLabel = document.getElementById('today-label');
+    const backToday = document.getElementById('back-today');
+    const rangeStart = document.getElementById('range-start');
+    const rangeEnd = document.getElementById('range-end');
+    const presets = document.querySelector('.presets-row');
+
+    function buildTimeline() {
+      const { start, today, end, events, seasons } = calendar;
+      rangeStart.textContent = dateText(start);
+      rangeEnd.textContent = dateText(end);
+      todayLabel.textContent = dateText(today);
+      slider.min = start - today;
+      slider.max = end - today;
+      // The two six-month periods can differ in length. Center today and
+      // align every marker with the thumb's center, including at either end.
+      const half = Math.max(today - start, end - today);
+      const fraction = (end - start) / (2 * half);
+      sliderTrack.style.width = `calc((100% - var(--thumb-size)) * ${fraction} + var(--thumb-size))`;
+      sliderTrack.style.alignSelf = today - start < half ? 'flex-end' : 'flex-start';
+      const position = day => {
+        const ratio = (day - start) / (end - start);
+        return `calc((100% - var(--thumb-size)) * ${ratio} + var(--thumb-size) / 2)`;
+      };
+      const stops = seasons.map(event => `${seasonColors[event.index]} ${position(event.day)}`);
+      slider.style.backgroundImage = `linear-gradient(90deg, ${stops.join(', ')})`;
+
+      sliderTrack.querySelectorAll('.zenith-mark').forEach(mark => mark.remove());
+      presets.replaceChildren();
+      for (const event of [...events.values()].sort((a,b) => a.day - b.day)) {
+        if (event.zenith) {
+          const mark = document.createElement('span');
+          mark.className = 'zenith-mark';
+          mark.setAttribute('aria-hidden', 'true');
+          mark.style.left = position(event.day);
+          sliderTrack.appendChild(mark);
+        }
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = event.zenith ? 'preset-btn zenith-preset' : 'preset-btn';
+        button.dataset.date = new Date(event.day * DAY_MS).toISOString().slice(0, 10);
+        button.dataset.day = event.day - Date.UTC(yearOf(event.day), 0, 1) / DAY_MS + 1;
+        button.textContent = event.name;
+        const sub = document.createElement('span');
+        sub.className = 'sub';
+        sub.textContent = dateText(event.day);
+        button.appendChild(sub);
+        button.addEventListener('click', () => setDay(event.day, true));
+        presets.appendChild(button);
+      }
+    }
+
+    function formatLat(deg) {
+      if (Math.abs(deg) < 0.05) return '0.0°';
+      return `${Math.abs(deg).toFixed(1)}° ${deg > 0 ? 'N' : 'S'}`;
+    }
+
+    function updateZenithLabel({ event, isZenithDay, declDeg }) {
+      let text, color = 'var(--text-secondary)';
+      if (isZenithDay) {
+        text = 'Latitud de la CDMX';
+        color = 'var(--accent-cdmx)';
+      } else if (event) {
+        if (event.index === 1) {
+          text = 'Trópico de Cáncer';
+          color = 'var(--accent-cancer)';
+        } else if (event.index === 3) {
+          text = 'Trópico de Capricornio';
+          color = 'var(--accent-capricorn)';
+        } else {
+          text = 'Ecuador';
+          color = 'var(--accent-equator)';
+        }
+      } else if (declDeg > CDMX_LAT_DEG) {
+        text = 'Entre la CDMX y el Trópico de Cáncer';
+      } else {
+        text = declDeg > 0 ? 'Entre el Ecuador y la CDMX' : 'Entre el Ecuador y el Trópico de Capricornio';
+      }
+      zenithLatitude.textContent = text;
+      zenithLatitude.style.color = color;
+    }
+
+    function updateUI(state) {
+      const { day, event, declDeg, lamDeg, isZenithDay } = state;
+      const isToday = day === calendar.today;
+      const noon = timeText(state.noonMs);
+      const fullDate = longDate.format(day * DAY_MS);
+      slider.value = day - calendar.today;
+      slider.setAttribute('aria-valuetext', (isToday ? 'Hoy, ' : '') + fullDate);
+      todayLabel.hidden = !isToday;
+      backToday.hidden = isToday;
+      infoDate.textContent = fullDate;
+      noonDate.textContent = (isToday ? 'Hoy · ' : '') + dateText(day);
+      noonTime.textContent = noon + ' h';
+      mobileNoon.textContent = `Mediodía solar ≈ ${noon} h`;
+      infoZenithLat.textContent = formatLat(declDeg);
+      updateZenithLabel(state);
+
+      const seasons = ['Primavera', 'Verano', 'Otoño', 'Invierno'];
+      let place = declDeg > CDMX_LAT_DEG ? 'Entre CDMX y Cáncer'
+        : declDeg > 0 ? 'Hemisferio Norte' : 'Hemisferio Sur';
+      if (isZenithDay) {
+        place = 'Sobre la CDMX';
+      } else if (event) {
+        const equinox = event.index % 2 === 0;
+        place = equinox ? 'Cerca del ecuador' : event.index === 1 ? 'Trópico de Cáncer' : 'Trópico de Capricornio';
+      }
+      infoSeason.textContent = isZenithDay
+        ? 'Paso cenital en CDMX'
+        : `${event?.name ?? seasons[Math.floor(lamDeg / 90)]} boreal`;
+      infoZenithPlace.textContent = place;
+
+      infoShadowAngle.textContent = `${state.absZenithAngleDeg.toFixed(2)}°`;
+      infoSolarAlt.textContent = `Altura solar: ${state.solarAltitudeDeg.toFixed(2)}°`;
+      if (isZenithDay) {
+        infoShadowDir.textContent = 'Sombra bajo el obelisco';
+        infoShadowDir.style.color = '#fbbf24';
+      } else {
+        const towardNorth = state.zenithDiffDeg > 0;
+        infoShadowDir.textContent = towardNorth ? 'Apunta hacia el Norte' : 'Apunta hacia el Sur';
+        infoShadowDir.style.color = towardNorth ? '#7dd3fc' : '#fb923c';
+      }
+      updateEventNotice(state);
+      const iso = new Date(day * DAY_MS).toISOString().slice(0, 10);
+      for (const button of presets.children) {
+        const selected = button.dataset.date === iso;
+        button.classList.toggle('active', selected);
+        button.setAttribute('aria-pressed', String(selected));
+      }
+      const rayLabel = labels.find(item => item.id === 'raySurf');
+      rayLabel.txt.textContent = isZenithDay ? 'Rayo casi vertical' : `Rayo solar (${state.solarAltitudeDeg.toFixed(1)}°)`;
+    }
+
+    function updateOrbit(state) {
+      const gaugeY = 53 - (state.declDeg / 23.5) * 45;
+      latMarkerDot.setAttribute('cy', gaugeY.toFixed(1));
+      const ox = 50 + 38 * Math.cos(state.lamRad);
+      const oy = 50 - 38 * Math.sin(state.lamRad);
+      miniEarthGroup.setAttribute('transform', `translate(${ox.toFixed(2)}, ${oy.toFixed(2)})`);
+    }
+
+    function updateCountdown() {
+      const { remaining, duration } = eventHold;
+      const label = isPlaying ? `Continúa en ${Math.ceil(remaining)} s` : 'En pausa';
+      if (eventCountdown.textContent !== label) eventCountdown.textContent = label;
+      eventProgress.style.transform = `scaleX(${remaining / duration})`;
+    }
+
+    function updateEventNotice(state) {
+      // During playback the banner appears at the exact stop, not when a
+      // fractional date first rounds to the event. Manual selection has no timer.
+      const visible = !!eventHold || (!isPlaying && state.isZenithDay);
+      zenithAlert.classList.toggle('visible', visible);
+      zenithAlert.setAttribute('aria-hidden', String(!visible));
+      if (!visible) return; // Retain the previous text during the fade-out.
+
+      const { event, day, isZenithDay } = state;
+      const today = day === calendar.today;
+      const date = today ? 'Hoy' : dateText(day);
+      zenithAlert.classList.toggle('timed', !!eventHold);
+      zenithAlert.classList.toggle('seasonal', !isZenithDay);
+      eventDetail.textContent = '';
+      if (!eventHold) {
+        const title = today ? '¡Hoy es día sin sombra en CDMX!' : `¡Día sin sombra en CDMX! · ${date}`;
+        alertText.textContent = `☀️ ${title} · ≈ ${timeText(state.noonMs)} h`;
+        return;
+      }
+
+      if (isZenithDay) {
+        const direction = event.returning ? 'norte' : 'sur';
+        alertText.textContent = `☀️ ¡Día sin sombra! · ${date}`;
+        eventDetail.textContent = `El Sol está prácticamente sobre nuestras cabezas. En los próximos días, la sombra del mediodía apuntará hacia el ${direction}.`;
+      } else {
+        alertText.textContent = `${event.name} · ${date}`;
+      }
+      updateCountdown();
+    }
+
+    function visitPlaybackEvent(event) {
+      // The same annual milestone can straddle the loop, even a day or two
+      // inside the endpoints. Keep both dates, but don't repeat the countdown.
+      const repeat = lastCompletedEvent?.key === event.key && event.day < lastCompletedEvent.day;
+      lastCompletedEvent = null;
+      if (!repeat) {
+        const duration = event.zenith ? 5 : 2;
+        eventHold = { day: event.day, duration, remaining: duration };
+      }
+      setDay(event.day);
+    }
+
+    function advancePlayback(seconds) {
+      if (eventHold) {
+        eventHold.remaining = Math.max(0, eventHold.remaining - seconds);
+        if (eventHold.remaining > 1e-6) {
+          updateCountdown();
+        } else {
+          lastCompletedEvent = calendar.events.get(eventHold.day);
+          eventHold = null;
+          updateEventNotice(getSolarState(currentDay));
+        }
+        return;
+      }
+
+      let speed = PLAYBACK_SPEED;
+      let upcoming;
+      for (const event of calendar.events.values()) {
+        const delta = event.day - currentDay;
+        // A symmetric speed profile eases both the approach and the departure.
+        const radius = event.zenith ? 10 : 5;
+        const minSpeed = event.zenith ? 1.8 : 4;
+        const ease = THREE.MathUtils.smoothstep(Math.abs(delta), 0, radius);
+        speed = Math.min(speed, THREE.MathUtils.lerp(minSpeed, PLAYBACK_SPEED, ease));
+        if (delta > 0 && (!upcoming || event.day < upcoming.day)) upcoming = event;
+      }
+
+      // Clamp motion on slow frames, but count actual seconds during stops.
+      const previous = Math.round(currentDay);
+      const next = currentDay + Math.min(seconds, 0.05) * speed;
+      if (upcoming && next >= upcoming.day) {
+        visitPlaybackEvent(upcoming);
+        return;
+      }
+      if (next >= calendar.end + 0.5) {
+        const first = calendar.events.get(calendar.start);
+        if (first) visitPlaybackEvent(first);
+        else setDay(calendar.start);
+        return;
+      }
+
+      currentDay = next;
+      const state = getSolarState(Math.min(currentDay, calendar.end));
+      applySolarOrientation(state);
+      updateOrbit(state);
+      if (previous !== state.day) updateUI(getSolarState(state.day));
+    }
+
+    let cameraTransition = null;
+
+    function selectView(mode) {
+      viewMode = mode;
+      targetSurfaceBlend = mode === 'surface' ? 1 : 0;
+      btnOrbital.classList.toggle('active', mode === 'orbital');
+      btnSurface.classList.toggle('active', mode === 'surface');
+    }
+
+    function switchView(mode) {
+      if (introActive) finishIntro();
+      if (viewMode === mode) return;
+      selectView(mode);
+
+      const destPos = mode === 'surface' ? SURFACE_CAM_POS : ORBITAL_CAM_POS;
+      const destTarget = mode === 'surface' ? SURFACE_TARGET : ORBITAL_TARGET;
+      cameraTransition = {
+        startBlend: surfaceBlend,
+        startPos: camera.position.clone(),
+        startTarget: controls.target.clone(),
+        endPos: destPos.clone(),
+        endTarget: destTarget.clone(),
+        t: 0
+      };
+    }
+
+    function setDay(dayVal, pausePlayback = false) {
+      if (introActive) finishIntro();
+      if (pausePlayback) lastCompletedEvent = null;
+      if (pausePlayback && isPlaying) togglePlay(false);
+      currentDay = THREE.MathUtils.clamp(Math.round(dayVal), calendar.start, calendar.end);
+      if (pausePlayback || eventHold?.day !== currentDay) eventHold = null;
+      const state = getSolarState(currentDay);
+      applySolarOrientation(state);
+      updateUniverseTransform(surfaceBlend);
+      updateUI(state);
+      updateOrbit(state);
+    }
+
+    function togglePlay(forceState) {
+      isPlaying = typeof forceState === 'boolean' ? forceState : !isPlaying;
+      btnPlay.classList.remove('discover');
+      btnPlay.textContent = isPlaying ? '⏸ Pausa' : '▶ Continuar';
+      btnPlay.classList.toggle('playing', isPlaying);
+    }
+
+    slider.addEventListener('input', () => setDay(calendar.today + Number(slider.value), true));
+    rangeStart.addEventListener('click', () => setDay(calendar.start, true));
+    rangeEnd.addEventListener('click', () => setDay(calendar.end, true));
+    backToday.addEventListener('click', () => {
+      setDay(calendar.today, true);
+      slider.focus();
+    });
+
+    btnPlay.addEventListener('click', () => {
+      togglePlay();
+      if (eventHold) {
+        // A manual pause freezes the countdown as well as the date.
+        updateCountdown();
+      } else if (!isPlaying) {
+        setDay(currentDay);
+      } else if (calendar.events.has(currentDay)) {
+        visitPlaybackEvent(calendar.events.get(currentDay));
+      }
+    });
+    btnOrbital.addEventListener('click', () => switchView('orbital'));
+    btnSurface.addEventListener('click', () => switchView('surface'));
+
+    // Frame the globe in the space left by the controls, not behind the info panel.
+    const panel = document.querySelector('.info-panel');
+    const dock = document.querySelector('.bottom-dock');
+    const header = document.querySelector('.view-switcher');
+    const sceneCenter = new THREE.Vector2();
+    const storyCenter = new THREE.Vector2();
+    let sceneWidth, headerRight, headerBottom, surfaceLift;
+
+    function measureScene() {
+      const w = innerWidth, h = innerHeight;
+      const dockTop = dock.getBoundingClientRect().top;
+      document.body.style.setProperty('--panel-bottom', (h - dockTop + 6) + 'px');
+      const panelBox = panel.getBoundingClientRect();
+      const stacked = panelBox.width > w * 0.75;
+      const bottom = (stacked ? panelBox.top : dockTop) - 8;
+      const headerBox = header.getBoundingClientRect();
+      headerRight = headerBox.right;
+      headerBottom = headerBox.bottom;
+      sceneWidth = stacked ? w : panelBox.left - 10;
+      sceneCenter.set(sceneWidth * 0.59, (bottom + headerBottom) / 2);
+      // Leave the base of the obelisk above the two-line notice on short screens.
+      // Reserve this space even between stops so the camera never jumps.
+      surfaceLift = THREE.MathUtils.clamp(54 - (bottom - headerBottom) * 0.2, 0, 22);
+      document.body.style.setProperty('--alert-center', sceneWidth / 2 + 'px');
+      document.body.style.setProperty('--alert-bottom', (h - bottom) + 'px');
+      document.body.style.setProperty('--scene-width', sceneWidth + 'px');
+
+      const focal = h / (2 * Math.tan(camera.fov * DEG2RAD / 2));
+      const radius = Math.min(0.32 * sceneWidth, Math.max(70, (bottom - headerBottom) * 0.39));
+      ORBITAL_CAM_POS.setLength(EARTH_RADIUS * Math.hypot(1, focal / radius));
+      const portrait = w <= h;
+      storyCenter.set(w * (portrait ? 0.5 : 0.70), h * (portrait ? 0.33 : 0.50));
+      const storyRadius = portrait ? Math.min(h * 0.21, w * 0.38) : Math.min(h * 0.32, w * 0.23);
+      INTRO_CAM_POS.setLength(EARTH_RADIUS * Math.hypot(1, focal / storyRadius));
+      const plazaPixels = portrait ? Math.min(h * 0.26, w * 0.40) : Math.min(h * 0.39, w * 0.25);
+      plazaCameraDistance = plazaRadius * focal / plazaPixels;
+      // Keep even the December shadow in frame after the controls reappear.
+      const availableRadius = Math.min(sceneWidth * 0.44, Math.max(70, bottom - headerBottom) * 0.62);
+      const surfaceDistance = Math.max(surfaceMinDistance, plazaRadius * focal / availableRadius);
+      SURFACE_CAM_POS.sub(SURFACE_TARGET).setLength(surfaceDistance).add(SURFACE_TARGET);
+      controls.maxDistance = Math.max(32, ORBITAL_CAM_POS.length() * 1.5);
+    }
+
+    function frameScene(storyWeight = 0) {
+      const x = THREE.MathUtils.lerp(sceneCenter.x, sceneWidth / 2, surfaceBlend);
+      const cx = THREE.MathUtils.lerp(x, storyCenter.x, storyWeight);
+      const cy = THREE.MathUtils.lerp(sceneCenter.y - surfaceLift * surfaceBlend, storyCenter.y, storyWeight);
+      camera.setViewOffset(innerWidth, innerHeight, innerWidth / 2 - cx, innerHeight / 2 - cy, innerWidth, innerHeight);
+    }
+
+    // The daily spin stops before the annual motion starts. Hold the winter
+    // solstice during the descent so the first shadow is easy to recognize.
+    const beats = [
+      { start: 0, title: 'Una vuelta, un día', text: 'La Tierra gira sobre su eje. Sigue el punto verde de la Ciudad de México del día a la noche.' },
+      { start: 5, title: 'El mediodía solar', text: 'Pausamos el giro cuando el Sol alcanza su mayor altura del día en la CDMX. No siempre es a las 12:00.' },
+      { start: 10, title: 'Un año en fotos', text: 'Imagina una foto cada día, siempre al mediodía solar de la CDMX. Solo cambia la fecha.' },
+      { start: 14, title: 'Bajemos a la Tierra', text: 'Imagina que colocamos una columna vertical en una plaza de la CDMX. Es nuestro obelisco. Fíjate en su sombra.' },
+      { start: 19, title: '¿Puede desaparecer una sombra?', text: 'Cuanto más alto está el Sol, más corta es la sombra. ¿Qué días pasa justo encima del obelisco y deja la sombra bajo su base?' },
+      { start: 26, title: '¿Y qué ocurre hoy?', text: 'Volvamos a la fecha de hoy en la Ciudad de México. ¿Cómo se ve la sombra del obelisco al mediodía solar?' }
+    ];
+    const introDuration = 31;
+    const intro = document.getElementById('intro');
+    const replay = document.getElementById('btn-intro');
+    const pauseIntro = document.getElementById('intro-pause');
+    const skipIntro = document.getElementById('intro-skip');
+    const storyTrack = document.querySelector('.story-track');
+    const storyBars = beats.map(() => storyTrack.appendChild(document.createElement('i')));
+    const storyHour = document.getElementById('story-hour');
+    const storyDate = document.getElementById('story-date');
+    const clockHand = document.getElementById('clock-hand');
+    let introActive = false;
+    let introPaused = false;
+    let introTime = 0;
+    let introDay, introStart, winterDay, springDay;
+    let beatIndex = -1;
+
+    function startIntro() {
+      eventHold = null;
+      lastCompletedEvent = null;
+      if (isPlaying) togglePlay(false);
+      cameraTransition = null;
+      introTime = 0;
+      beatIndex = -1;
+      introActive = true;
+      introPaused = false;
+      surfaceBlend = 0;
+      // Use the April closest to today so the final transition is short.
+      const year = yearOf(calendar.today);
+      const april = y => Date.UTC(y, 3, 20) / DAY_MS;
+      const springYear = calendar.today - april(year) > (april(year + 1) - april(year)) / 2 ? year + 1 : year;
+      springDay = april(springYear);
+      winterDay = seasonEvent(springYear - 1, 3).day;
+      introStart = seasonEvent(springYear - 1, 0).day;
+      introDay = introStart;
+      controls.enabled = false;
+      controls.target.copy(ORBITAL_TARGET);
+      document.body.classList.add('introducing');
+      intro.hidden = false;
+      intro.style.opacity = 1;
+      pauseIntro.textContent = 'Ⅱ Pausar';
+      if (document.activeElement === replay) skipIntro.focus();
+      applySolarOrientation(getSolarState(introDay));
+      updateIntro(0);
+    }
+
+    function finishIntro() {
+      refreshCalendar();
+      const hadFocus = intro.contains(document.activeElement);
+      introActive = false;
+      intro.hidden = true;
+      document.body.classList.remove('introducing');
+      dailyRotation.rotation.y = 0;
+      cityLight.visible = false;
+      plazaGroup.visible = true;
+      plazaGroup.scale.setScalar(1);
+      fadeRays(1);
+      controls.enabled = true;
+      surfaceBlend = targetSurfaceBlend;
+      camera.position.copy(viewMode === 'surface' ? SURFACE_CAM_POS : ORBITAL_CAM_POS);
+      controls.target.copy(viewMode === 'surface' ? SURFACE_TARGET : ORBITAL_TARGET);
+      frameScene();
+      setDay(currentDay);
+      btnPlay.classList.add('discover');
+      btnPlay.textContent = discoverText;
+      if (hadFocus) btnPlay.focus();
+    }
+
+    function enterExperiment() {
+      selectView('surface');
+      currentDay = calendar.today;
+      finishIntro();
+    }
+
+    function frameIntro(t) {
+      const descent = THREE.MathUtils.smoothstep(t, 14, 19);
+      const exit = THREE.MathUtils.smoothstep(t, 29.8, introDuration);
+      surfaceBlend = descent;
+      cityLight.visible = descent < 0.15;
+      plazaGroup.visible = descent > 0.1;
+      plazaGroup.scale.setScalar(THREE.MathUtils.smoothstep(descent, 0.1, 0.38));
+      updateUniverseTransform(descent, THREE.MathUtils.smoothstep(t, 9, 11));
+      fadeRays(THREE.MathUtils.smoothstep(t, 5, 7) * (1 - THREE.MathUtils.smoothstep(descent, 0, 0.4)));
+
+      // Follow the moving city as the world turns upright. Interpolate the
+      // distance geometrically so the approach doesn't rush the last few meters.
+      cdmxGroup.getWorldPosition(controls.target);
+      controls.target.multiplyScalar(THREE.MathUtils.smoothstep(descent, 0, 0.6));
+      controls.target.addScaledVector(PLAZA_TARGET, descent).lerp(SURFACE_TARGET, exit);
+      const distance = INTRO_CAM_POS.length() ** (1 - descent) * plazaCameraDistance ** descent;
+      camera.position.copy(INTRO_CAM_POS).normalize()
+        .lerp(PLAZA_CAM_DIRECTION, descent).setLength(distance)
+        .add(controls.target).lerp(SURFACE_CAM_POS, exit);
+      intro.style.opacity = 1 - exit;
+      frameScene(1 - exit);
+    }
+
+    function updateIntro(dt) {
+      if (introPaused && dt > 0) return;
+      introTime += dt;
+      if (introTime >= introDuration) {
+        enterExperiment();
+        return;
+      }
+      const t = introTime;
+      const step = beats.findLastIndex(beat => t >= beat.start);
+      if (step !== beatIndex) {
+        beatIndex = step;
+        document.getElementById('story-step').textContent = `CDMX  /  0${step + 1} de 0${beats.length}`;
+        document.getElementById('story-title').textContent = beats[step].title;
+        document.getElementById('story-text').textContent = beats[step].text;
+      }
+      storyBars.forEach((bar, i) => {
+        const end = beats[i + 1]?.start ?? introDuration;
+        const f = THREE.MathUtils.clamp((t - beats[i].start) / (end - beats[i].start), 0, 1);
+        bar.style.setProperty('--progress', (100 * f) + '%');
+      });
+
+      // Constant spin for five seconds, then decelerate to the local noon meridian.
+      const spin = t < 5 ? t - 6 : -Math.pow(Math.max(0, 7 - t) / 2, 2);
+      dailyRotation.rotation.y = spin;
+      clockHand.style.transform = `rotate(${spin * 2}rad)`;
+      const hourLabel = t < 7 ? 'Rotación terrestre' : 'Mediodía solar fijo';
+      if (storyHour.textContent !== hourLabel) storyHour.textContent = hourLabel;
+      // Keep real dates (including leap days) throughout the three calendar moves.
+      const orbitDay = THREE.MathUtils.lerp(introStart, winterDay, THREE.MathUtils.smoothstep(t, 10, 14));
+      const plazaDay = THREE.MathUtils.lerp(orbitDay, springDay, THREE.MathUtils.smoothstep(t, 19.5, 24.8));
+      const day = THREE.MathUtils.lerp(plazaDay, calendar.today, THREE.MathUtils.smoothstep(t, 26, 29));
+      if (day !== introDay) {
+        introDay = day;
+        applySolarOrientation(getSolarState(day));
+      }
+      const dateLabel = dateText(day);
+      if (storyDate.textContent !== dateLabel) storyDate.textContent = dateLabel;
+      frameIntro(t);
+    }
+
+    replay.addEventListener('click', startIntro);
+    skipIntro.addEventListener('click', finishIntro);
+    pauseIntro.addEventListener('click', () => {
+      introPaused = !introPaused;
+      pauseIntro.textContent = introPaused ? '▶ Continuar' : 'Ⅱ Pausar';
+    });
+    window.addEventListener('keydown', e => {
+      if (introActive && e.key === 'Escape') finishIntro();
+    });
+
+    window.addEventListener('resize', () => {
+      renderer.setSize(innerWidth, innerHeight);
+      const preset = viewMode === 'orbital' ? ORBITAL_CAM_POS : SURFACE_CAM_POS;
+      const presetTarget = viewMode === 'orbital' ? ORBITAL_TARGET : SURFACE_TARGET;
+      const zoom = camera.position.distanceTo(controls.target) / preset.distanceTo(presetTarget);
+      measureScene();
+      if (introActive) return updateIntro(0);
+      if (cameraTransition) {
+        cameraTransition.endPos.copy(preset);
+      } else {
+        camera.position.sub(controls.target).setLength(zoom * preset.distanceTo(presetTarget)).add(controls.target);
+      }
+      frameScene();
+    });
+
+    function refreshCalendar() {
+      const today = localDay();
+      if (today === calendar.today) return;
+      const followToday = Math.round(currentDay) === calendar.today && !isPlaying && !eventHold;
+      calendar = calendarAround(today);
+      buildTimeline();
+      measureScene();
+      currentDay = followToday ? today : THREE.MathUtils.clamp(currentDay, calendar.start, calendar.end);
+      if (!introActive) {
+        frameScene();
+        setDay(currentDay);
+      }
+    }
+
+    // Keep a long-running exhibit current, including after a suspended tab wakes up.
+    setInterval(refreshCalendar, 30000);
+    window.addEventListener('focus', refreshCalendar);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) refreshCalendar();
+    });
+
+    // Keep the original day-of-year inspection helper for the visible calendar.
+    function selectOrdinal(ordinal) {
+      for (let year = yearOf(calendar.start); year <= yearOf(calendar.end); year++) {
+        const day = Date.UTC(year, 0, 1) / DAY_MS + ordinal - 1;
+        if (yearOf(day) === year && day >= calendar.start && day <= calendar.end) {
+          setDay(day, true);
+          return;
+        }
+      }
+    }
+
+    // Inspection API for automated checks
+    window.__zenithApp = {
+      getState: () => ({
+        ...getSolarState(introActive ? introDay : currentDay),
+        viewMode: introActive ? (surfaceBlend < 0.5 ? 'orbital' : 'surface') : viewMode,
+        surfaceBlend,
+        isPlaying,
+        eventHold: eventHold && { ...eventHold },
+        introActive,
+        introPaused: introActive && introPaused,
+        shadowGuideVisible: shadowGuideGroup.visible,
+        alertVisible: !introActive && zenithAlert.classList.contains('visible')
+      }),
+      setDay: selectOrdinal,
+      switchView
+    };
+
+    buildTimeline();
+    measureScene();
+    selectView('surface');
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) finishIntro();
+    else startIntro();
+
+    // =========================================================================
+    // 7. ANIMATION LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const clockDelta = clock.getDelta();
+      const dt = Math.min(clockDelta, 0.05);
+      const elapsed = introActive ? introTime : clock.elapsedTime;
+
+      if (isPlaying) advancePlayback(clockDelta);
+
+      if (introActive) {
+        updateIntro(Math.min(clockDelta, 0.1));
+      } else {
+        if (cameraTransition) {
+          cameraTransition.t = Math.min(1, cameraTransition.t + dt * 1.45);
+          const ease = cameraTransition.t < 0.5
+            ? 4 * cameraTransition.t ** 3
+            : 1 - (2 - 2 * cameraTransition.t) ** 3 / 2;
+          surfaceBlend = THREE.MathUtils.lerp(cameraTransition.startBlend, targetSurfaceBlend, ease);
+          camera.position.lerpVectors(cameraTransition.startPos, cameraTransition.endPos, ease);
+          controls.target.lerpVectors(cameraTransition.startTarget, cameraTransition.endTarget, ease);
+          frameScene();
+          if (cameraTransition.t >= 1) cameraTransition = null;
+        }
+        updateUniverseTransform(surfaceBlend);
+      }
+
+      // Constant pulse speed even when the rays extend beyond the frame.
+      for (const p of zenithPulses) {
+        const t = (p.userData.phase + elapsed * 2.8 / zenithLen) % 1;
+        p.position.set(THREE.MathUtils.lerp(rayStartX, zenithEndX - 0.15, t), 0, 0);
+        const s = 0.7 + 0.5 * Math.sin(t * Math.PI);
+        p.scale.setScalar(s);
+      }
+
+      // Subtle pulse on subsolar ring & CDMX beacon
+      const ringPulse = 1 + Math.sin(elapsed * 3.2) * 0.1;
+      subsolarImpactRing.scale.setScalar(ringPulse);
+      if (cdmxBeacon.visible) cdmxBeacon.scale.setScalar(1 + Math.sin(elapsed * 2.6) * 0.08);
+
+      if (introActive) camera.lookAt(controls.target);
+      else controls.update();
+      camera.updateMatrixWorld();
+      updateSun();
+      renderer.render(scene, camera);
+      updateLabels(surfaceBlend);
+    }
+
+    animate();
+  </script>
+</body>
+</html>
